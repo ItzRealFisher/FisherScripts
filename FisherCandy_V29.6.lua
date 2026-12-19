@@ -1,4 +1,4 @@
--- FisherCandy V29.6 | Continuous post-control steering
+-- FisherCandy V29.7 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 local G = getgenv()
 if G.FisherCandyFarm and type(G.FisherCandyFarm.Destroy)=="function" then pcall(function() G.FisherCandyFarm:Destroy() end) end
@@ -9,16 +9,16 @@ local PF=game:GetService("PathfindingService")
 local UIS=game:GetService("UserInputService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
-local C={Goal=50,CollectRadius=3,WaypointRadius=3.4,LookAhead=10,SteerRate=10,StuckSeconds=2.6,MoveThreshold=.8,RecoverySeconds=1.3,TargetTimeout=23,SurvivalTimeout=20,PathInterval=.7,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=4,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,MapGrace=2.5}
+local C={CollectRadius=3,WaypointRadius=3.4,LookAhead=10,SteerRate=10,StuckSeconds=2.6,MoveThreshold=.8,RecoverySeconds=1.3,TargetTimeout=23,SurvivalTimeout=20,PathInterval=.7,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=4,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,MapGrace=2.5}
 local B={Alive=true,Enabled=false,ShowPath=true,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.FisherCandyFarm=B
-local fname="FisherCandy/Movement_V296_"..os.time()..".txt"
+local fname="FisherCandy/Movement_V297_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("FisherCandy") then makefolder("FisherCandy") end end) end
 local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" then print("[FisherCandy V29.6]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" then print("[FisherCandy V29.7]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -40,7 +40,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="FisherCandySteerV296"
+local bindName="FisherCandySteerV297"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -56,7 +56,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="FisherCandyV296Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="FisherCandyV297Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath then return end
@@ -72,23 +72,39 @@ local function draw(points,survival)
   end
  end
 end
+-- Only the active Christmas bag is relevant. Hidden labels retain their text.
+local function actuallyVisible(obj)
+ local node=obj
+ while node and node~=PG do
+  if node:IsA("GuiObject") and not node.Visible then return false end
+  if node:IsA("LayerCollector") and not node.Enabled then return false end
+  node=node.Parent
+ end
+ return node==PG
+end
 local function bag()
  local main=PG:FindFirstChild("MainGUI")
  local gameUI=main and main:FindFirstChild("Game")
  local bags=gameUI and gameUI:FindFirstChild("CoinBags")
  local holder=bags and bags:FindFirstChild("Container")
- local candy=holder and holder:FindFirstChild("Candy")
- if not candy then return false,nil,"Candy UI missing" end
- local full=candy:FindFirstChild("Full")
- if full and full:IsA("TextLabel") and full.Text:gsub("%s+",""):lower()=="full!" then return true,50,"Full! label" end
- local count=nil
- for _,obj in ipairs(candy:GetDescendants()) do
-  if obj:IsA("TextLabel") or obj:IsA("TextButton") then
-   local a,b=obj.Text:match("(%d+)%s*/%s*(%d+)")
-   if a and tonumber(b)==50 then count=tonumber(a);break end
-  end
+ local snow=holder and holder:FindFirstChild("SnowToken")
+ if not snow then return false,nil,"SnowToken UI missing" end
+ if not actuallyVisible(snow) then return false,nil,"SnowToken UI hidden" end
+ local frame=snow:FindFirstChild("CurrencyFrame")
+ local icon=frame and frame:FindFirstChild("Icon")
+ local counter=icon and icon:FindFirstChild("Coins")
+ local count,capacity
+ if counter and (counter:IsA("TextLabel") or counter:IsA("TextButton")) then
+  local txt=counter.Text:gsub(",","")
+  local a,b=txt:match("^%s*(%d+)%s*/%s*(%d+)%s*$")
+  if a and b then count,capacity=tonumber(a),tonumber(b)
+  else count=tonumber(txt:match("^%s*(%d+)%s*$")) end
  end
- return count==50,count,count and "Counter" or "No numeric counter"
+ local full=snow:FindFirstChild("Full")
+ local labelFull=full and (full:IsA("TextLabel") or full:IsA("TextButton")) and actuallyVisible(full) and full.Text:gsub("%s+",""):lower()=="full!"
+ if labelFull then return true,count,"Visible SnowToken Full!" end
+ if count~=nil and capacity and capacity>0 and count>=capacity then return true,count,"SnowToken capacity reached" end
+ return false,count,count~=nil and "SnowToken Coins" or "SnowToken counter missing"
 end
 local function coinOK(coin,holder)
  return coin and coin:IsA("BasePart") and coin.Name=="Coin_Server" and coin.Parent==holder and coin:IsDescendantOf(WS)
@@ -110,7 +126,7 @@ local function findMap(root)
  return chosen,holder
 end
 local function resetRound(reason)
- B.Serial+=1;halt();B.Full=false;B.Count=nil;B.BadCoins={};B.BadPoints={};B.Points={};B.Scanned=nil;B.ScanSerial+=1;B.Scanning=false;clearVisual();B.Stats.Resets+=1
+ B.Serial+=1;halt();B.Full=false;B.FullCount=nil;B.Count=nil;B.BadCoins={};B.BadPoints={};B.Points={};B.Scanned=nil;B.ScanSerial+=1;B.Scanning=false;clearVisual();B.Stats.Resets+=1
  B.Mode=B.Enabled and "COLLECT" or "IDLE";B.Status="New round";log("ROUND_RESET",reason)
 end
 local function lineClear(a,b,holder)
@@ -305,8 +321,8 @@ end
      lastBag=os.clock();local full,count,info=bag();B.BagInfo=info
      if count~=nil then B.Count=count end
      if B.Round and full and not B.Full then
-      B.Full=true;B.Count=50;mode("SURVIVAL","Bag full "..info);B.Status="Survival";log("BAG_FULL",info);save()
-     elseif B.Round and B.Full and count and count<50 then
+      B.Full=true;B.FullCount=count;mode("SURVIVAL","Bag full "..info);B.Status="Survival";log("BAG_FULL",info);save()
+     elseif B.Round and B.Full and not full and count~=nil and (count==0 or (B.FullCount~=nil and count<B.FullCount)) then
       lowSamples+=1
       if lowSamples>=4 then resetRound("Bag counter reset");lowSamples=0 end
      else lowSamples=0 end
@@ -340,7 +356,7 @@ end)
     elseif B.Mode=="COLLECT" then
      local coin,points=selectCoin(root,B.Coins,s)
      if coin and live(s) then
-      B.Stats.Routes+=1;B.Status="Collecting candy";log("TARGET_SELECTED",("distance=%.1f"):format(dist(root.Position,coin.Position)))
+      B.Stats.Routes+=1;B.Status="Collecting snow tokens";log("TARGET_SELECTED",("distance=%.1f"):format(dist(root.Position,coin.Position)))
       local ok,result=pcall(follow,points,coin.Position,s,{Coin=coin,Holder=B.Coins})
       if ok then
        log("NAV_END",result)
@@ -348,7 +364,7 @@ end)
        elseif result=="STUCK" or result=="TIMEOUT" then B.BadCoins[coin]=os.clock()+C.FailedCoinTTL end
       else log("ERROR",result) end
       clearVisual()
-     else B.Status="Searching for candy";task.wait(.6) end
+     else B.Status="Searching for snow tokens";task.wait(.6) end
     else task.wait(.3) end
    end
   end
@@ -357,13 +373,13 @@ end)
 end)
 task.spawn(function() while B.Alive do task.wait(15);save() end end)
 -- GUI
-local gui=Instance.new("ScreenGui");gui.Name="FisherCandyV296";gui.ResetOnSpawn=false;gui.Parent=PG;B.Gui=gui
+local gui=Instance.new("ScreenGui");gui.Name="FisherCandyV297";gui.ResetOnSpawn=false;gui.Parent=PG;B.Gui=gui
 local panel=Instance.new("Frame");panel.Size=UDim2.fromOffset(340,420);panel.Position=UDim2.new(.5,-170,.5,-210);panel.BackgroundColor3=Color3.fromRGB(23,27,39);panel.BorderSizePixel=0;panel.Active=true;panel.Parent=gui
 Instance.new("UICorner",panel).CornerRadius=UDim.new(0,10)
 local function label(t,y,size)
  local l=Instance.new("TextLabel");l.BackgroundTransparency=1;l.Size=UDim2.new(1,-20,0,24);l.Position=UDim2.fromOffset(10,y);l.Text=t;l.TextColor3=Color3.new(1,1,1);l.TextSize=size or 13;l.Font=Enum.Font.Gotham;l.Parent=panel;return l
 end
-local title=label("FisherCandy V29.6",8,19);title.Font=Enum.Font.GothamBold
+local title=label("FisherCandy V29.7",8,19);title.Font=Enum.Font.GothamBold
 label("POST-CONTROL CONTINUOUS STEERING",36,11)
 local function button(t,y,color)
  local b=Instance.new("TextButton");b.Size=UDim2.new(1,-20,0,38);b.Position=UDim2.fromOffset(10,y);b.Text=t;b.TextColor3=Color3.new(1,1,1);b.TextSize=13;b.Font=Enum.Font.GothamBold;b.BackgroundColor3=color;b.Parent=panel;Instance.new("UICorner",b).CornerRadius=UDim.new(0,8);return b
@@ -372,7 +388,7 @@ local toggle=button("AUTO COLLECT: OFF",65,Color3.fromRGB(160,50,50))
 local show=button("SHOW PATH: ON",110,Color3.fromRGB(45,95,150))
 local status=label("Status: Ready",160)
 local current=label("Mode: IDLE",185)
-local bagText=label("Candy: Unknown",210)
+local bagText=label("Snow tokens: Unknown",210)
 local detector=label("Detector: Unknown",235,11)
 local mapText=label("Map: Unknown",260)
 local stats1=label("Routes: 0 | Reached: 0",285)
@@ -394,7 +410,7 @@ table.insert(B.Connections,toggle.MouseButton1Click:Connect(function()
  B.Enabled=not B.Enabled
  if B.Enabled then
   local full,count=bag();B.Count=count
-  if B.Full and not full then B.Full=false end
+  if B.Full and not full then B.Full=false;B.FullCount=nil end
   mode(B.Full and "SURVIVAL" or "COLLECT","User enabled");B.Status="Starting"
  else mode("IDLE","User disabled");B.Status="Paused";clearVisual() end
  log("TOGGLE",B.Enabled and "ON" or "OFF")
@@ -404,7 +420,7 @@ table.insert(B.Connections,saveButton.MouseButton1Click:Connect(function() log("
 task.spawn(function()
  while B.Alive do
   status.Text="Status: "..B.Status;current.Text="Mode: "..B.Mode
-  bagText.Text="Candy: "..(B.Count and (tostring(B.Count).."/50") or "Unknown")
+  bagText.Text="Snow tokens: "..(B.Count~=nil and tostring(B.Count) or "Unknown")
   detector.Text="Detector: "..B.BagInfo
   mapText.Text="Map: "..(B.Map and B.Map.Name or "Unknown").." | Points: "..#B.Points
   stats1.Text=("Routes: %d | Reached: %d"):format(B.Stats.Routes,B.Stats.Reached)
@@ -421,11 +437,11 @@ function B:Destroy()
  self.Alive=false;self.Enabled=false;self.Serial+=1;self.ScanSerial+=1;halt()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V29.6 stopped");save()
+ log("SHUTDOWN","V29.7 stopped");save()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V29.6 ready; starts OFF; steering priority Character+1")
-print("[FisherCandy V29.6] Ready; enable AUTO COLLECT in the GUI")
-print("[FisherCandy V29.6] Log:",fname)
+log("BOT_START","V29.7 ready; starts OFF; steering priority Character+1")
+print("[FisherCandy V29.7] Ready; enable AUTO COLLECT in the GUI")
+print("[FisherCandy V29.7] Log:",fname)
