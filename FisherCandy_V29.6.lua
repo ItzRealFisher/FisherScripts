@@ -1,4 +1,4 @@
--- FisherCandy V29.8 | Christmas SnowToken detector | Continuous post-control steering
+-- FisherCandy V29.9 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 local G = getgenv()
 if G.FisherCandyFarm and type(G.FisherCandyFarm.Destroy)=="function" then pcall(function() G.FisherCandyFarm:Destroy() end) end
@@ -9,16 +9,16 @@ local PF=game:GetService("PathfindingService")
 local UIS=game:GetService("UserInputService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
-local C={CollectRadius=1.8,WaypointRadius=1.65,SteerRate=17,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=1.0,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,MapGrace=2.5}
+local C={CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.65,SteerRate=17,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=1.0,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,MapGrace=2.5}
 local B={Alive=true,Enabled=false,ShowPath=true,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.FisherCandyFarm=B
-local fname="FisherCandy/Movement_V298_"..os.time()..".txt"
+local fname="FisherCandy/Movement_V299_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("FisherCandy") then makefolder("FisherCandy") end end) end
 local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" then print("[FisherCandy V29.8]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" then print("[FisherCandy V29.9]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -40,7 +40,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="FisherCandySteerV298"
+local bindName="FisherCandySteerV299"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -56,7 +56,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="FisherCandyV298Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="FisherCandyV299Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath then return end
@@ -126,7 +126,7 @@ local function findMap(root)
  return chosen,holder
 end
 local function resetRound(reason)
- B.Serial+=1;halt();B.Full=false;B.FullCount=nil;B.Count=nil;B.BadCoins={};B.BadPoints={};B.Points={};B.Scanned=nil;B.ScanSerial+=1;B.Scanning=false;clearVisual();B.Stats.Resets+=1
+ B.Serial+=1;halt();B.Full=false;B.FullCount=nil;B.Count=nil;B.PriorityCoin=nil;B.LastSwitch=0;B.BadCoins={};B.BadPoints={};B.Points={};B.Scanned=nil;B.ScanSerial+=1;B.Scanning=false;clearVisual();B.Stats.Resets+=1
  B.Mode=B.Enabled and "COLLECT" or "IDLE";B.Status="New round";log("ROUND_RESET",reason)
 end
 local function lineClear(a,b,holder)
@@ -186,7 +186,28 @@ local function scanMap(root,holder)
   if id==B.ScanSerial then B.Points=points;B.Scanned=holder;B.Scanning=false;log("MAP_SCANNED",#points) end
  end)
 end
+local function nearbyCoin(root,holder,current)
+ local currentDistance=dist(root.Position,current.Position)
+ if currentDistance<3 then return end
+ local best,bestDistance=nil,math.huge
+ for _,coin in ipairs(holder:GetChildren()) do
+  if coin~=current and coinOK(coin,holder) and os.clock()>=(B.BadCoins[coin] or 0) then
+   local delta=coin.Position-root.Position
+   local d=flat(delta).Magnitude
+   if d<=C.RetargetRadius and math.abs(delta.Y)<=3.5 and d+2.5<currentDistance and d<bestDistance then
+    local forward=B.Desired.Magnitude<.01 or d<3.5 or (d>.01 and flat(delta).Unit:Dot(B.Desired)>.1)
+    if forward and lineClear(root.Position,coin.Position,holder) then best,bestDistance=coin,d end
+   end
+  end
+ end
+ return best
+end
 local function selectCoin(root,holder,s)
+ local preferred=B.PriorityCoin
+ B.PriorityCoin=nil
+ if coinOK(preferred,holder) and os.clock()>=(B.BadCoins[preferred] or 0) and lineClear(root.Position,preferred.Position,holder) then
+  return preferred,direct(root.Position,preferred.Position)
+ end
  local list={}
  for _,coin in ipairs(holder:GetChildren()) do
   if coinOK(coin,holder) and os.clock()>=(B.BadCoins[coin] or 0) then
@@ -231,7 +252,7 @@ local function danger(root)
 end
 local function follow(points,target,s,opt)
  opt=opt or {};local h,r,ch=character();if not h then return "NO_CHARACTER" end
- local index=2;local started=os.clock();local lastProgress=os.clock();local progressIndex=-1;local bestDistance=math.huge;local recovering=nil;local jumped={};local smoothed=Vector3.zero;local lastJump=0
+ local index=2;local started=os.clock();local lastProgress=os.clock();local progressIndex=-1;local bestDistance=math.huge;local recovering=nil;local jumped={};local smoothed=Vector3.zero;local lastJump=0;local lastRetargetScan=0
  draw(points,opt.Survival);B.Moving=true
  while live(s) do
   local dt=RS.Heartbeat:Wait()
@@ -246,7 +267,24 @@ local function follow(points,target,s,opt)
    end
   elseif B.Mode~="COLLECT" then halt();return "MODE_CHANGED"
   elseif not coinOK(opt.Coin,opt.Holder) then halt();B.Stats.Lost+=1;return "COIN_DISAPPEARED" end
-  if dist(r.Position,target)<(opt.Survival and 5 or C.CollectRadius) and math.abs(r.Position.Y-target.Y)<4 then halt();return "REACHED" end
+  if dist(r.Position,target)<(opt.Survival and 5 or C.CollectRadius) and math.abs(r.Position.Y-target.Y)<4 then
+   halt()
+   if not opt.Survival then
+    task.wait(.25)
+    if not live(s) then return "CANCELLED" end
+    if not coinOK(opt.Coin,opt.Holder) then return "COIN_DISAPPEARED" end
+   end
+   return "REACHED"
+  end
+  if not opt.Survival and os.clock()-lastRetargetScan>=C.RetargetInterval and os.clock()-(B.LastSwitch or 0)>=C.RetargetCooldown then
+   lastRetargetScan=os.clock()
+   local candidate=nearbyCoin(r,opt.Holder,opt.Coin)
+   if candidate then
+    B.LastSwitch=os.clock();halt()
+    log("RETARGET",("old=%.1f new=%.1f"):format(dist(r.Position,target),dist(r.Position,candidate.Position)))
+    return "RETARGET",candidate
+   end
+  end
   if os.clock()-started>(opt.Survival and C.SurvivalTimeout or C.TargetTimeout) then halt();return "TIMEOUT" end
   -- Follow the path in order. Never skip a stair, jump or corner waypoint.
   local wp=points[index]
@@ -372,20 +410,22 @@ end)
      local coin,points=selectCoin(root,B.Coins,s)
      if coin and live(s) then
       B.Stats.Routes+=1;B.Status="Collecting snow tokens";log("TARGET_SELECTED",("distance=%.1f"):format(dist(root.Position,coin.Position)))
-      local ok,result=pcall(follow,points,coin.Position,s,{Coin=coin,Holder=B.Coins})
+      local ok,result,nextCoin=pcall(follow,points,coin.Position,s,{Coin=coin,Holder=B.Coins})
       if ok and result=="STUCK" and live(s) and coinOK(coin,B.Coins) then
        local _,retryRoot=character()
        if retryRoot then
         B.Stats.Repath+=1;B.Status="Recalculating route";log("REPATH","Stuck; retrying current token")
         local retryPoints=route(retryRoot.Position,coin.Position,s)
         if retryPoints and live(s) and coinOK(coin,B.Coins) then
-         ok,result=pcall(follow,retryPoints,coin.Position,s,{Coin=coin,Holder=B.Coins})
+         ok,result,nextCoin=pcall(follow,retryPoints,coin.Position,s,{Coin=coin,Holder=B.Coins})
         end
        end
       end
       if ok then
        log("NAV_END",result)
-       if result=="REACHED" then B.Stats.Reached+=1;B.BadCoins[coin]=os.clock()+8
+       if result=="RETARGET" then
+        if live(s) and coinOK(nextCoin,B.Coins) then B.PriorityCoin=nextCoin end
+       elseif result=="REACHED" then B.Stats.Reached+=1;B.BadCoins[coin]=os.clock()+2
        elseif result=="STUCK" or result=="TIMEOUT" then B.BadCoins[coin]=os.clock()+C.FailedCoinTTL end
       else log("ERROR",result) end
       clearVisual()
@@ -398,14 +438,14 @@ end)
 end)
 task.spawn(function() while B.Alive do task.wait(15);save() end end)
 -- GUI
-local gui=Instance.new("ScreenGui");gui.Name="FisherCandyV298";gui.ResetOnSpawn=false;gui.Parent=PG;B.Gui=gui
+local gui=Instance.new("ScreenGui");gui.Name="FisherCandyV299";gui.ResetOnSpawn=false;gui.Parent=PG;B.Gui=gui
 local panel=Instance.new("Frame");panel.Size=UDim2.fromOffset(340,420);panel.Position=UDim2.new(.5,-170,.5,-210);panel.BackgroundColor3=Color3.fromRGB(23,27,39);panel.BorderSizePixel=0;panel.Active=true;panel.Parent=gui
 Instance.new("UICorner",panel).CornerRadius=UDim.new(0,10)
 local function label(t,y,size)
  local l=Instance.new("TextLabel");l.BackgroundTransparency=1;l.Size=UDim2.new(1,-20,0,24);l.Position=UDim2.fromOffset(10,y);l.Text=t;l.TextColor3=Color3.new(1,1,1);l.TextSize=size or 13;l.Font=Enum.Font.Gotham;l.Parent=panel;return l
 end
-local title=label("FisherCandy V29.8",8,19);title.Font=Enum.Font.GothamBold
-label("PRECISE WAYPOINT NAVIGATION",36,11)
+local title=label("FisherCandy V29.9",8,19);title.Font=Enum.Font.GothamBold
+label("DYNAMIC TOKEN DETECTION",36,11)
 local function button(t,y,color)
  local b=Instance.new("TextButton");b.Size=UDim2.new(1,-20,0,38);b.Position=UDim2.fromOffset(10,y);b.Text=t;b.TextColor3=Color3.new(1,1,1);b.TextSize=13;b.Font=Enum.Font.GothamBold;b.BackgroundColor3=color;b.Parent=panel;Instance.new("UICorner",b).CornerRadius=UDim.new(0,8);return b
 end
@@ -462,11 +502,11 @@ function B:Destroy()
  self.Alive=false;self.Enabled=false;self.Serial+=1;self.ScanSerial+=1;halt()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V29.8 stopped");save()
+ log("SHUTDOWN","V29.9 stopped");save()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V29.8 ready; starts OFF; steering priority Character+1")
-print("[FisherCandy V29.8] Ready; enable AUTO COLLECT in the GUI")
-print("[FisherCandy V29.8] Log:",fname)
+log("BOT_START","V29.9 ready; starts OFF; steering priority Character+1")
+print("[FisherCandy V29.9] Ready; enable AUTO COLLECT in the GUI")
+print("[FisherCandy V29.9] Log:",fname)
