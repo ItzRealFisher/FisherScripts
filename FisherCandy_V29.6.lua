@@ -1,4 +1,4 @@
--- FisherCandy V29.9 | Christmas SnowToken detector | Continuous post-control steering
+-- FisherCandy V30.0 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 local G = getgenv()
 if G.FisherCandyFarm and type(G.FisherCandyFarm.Destroy)=="function" then pcall(function() G.FisherCandyFarm:Destroy() end) end
@@ -9,16 +9,16 @@ local PF=game:GetService("PathfindingService")
 local UIS=game:GetService("UserInputService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
-local C={CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.65,SteerRate=17,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=1.0,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,MapGrace=2.5}
+local C={CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.65,SteerRate=17,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,MapGrace=2.5}
 local B={Alive=true,Enabled=false,ShowPath=true,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.FisherCandyFarm=B
-local fname="FisherCandy/Movement_V299_"..os.time()..".txt"
+local fname="FisherCandy/Movement_V300_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("FisherCandy") then makefolder("FisherCandy") end end) end
 local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" then print("[FisherCandy V29.9]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" then print("[FisherCandy V30.0]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -40,7 +40,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="FisherCandySteerV299"
+local bindName="FisherCandySteerV300"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -56,7 +56,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="FisherCandyV299Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="FisherCandyV300Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath then return end
@@ -252,7 +252,18 @@ local function danger(root)
 end
 local function follow(points,target,s,opt)
  opt=opt or {};local h,r,ch=character();if not h then return "NO_CHARACTER" end
- local index=2;local started=os.clock();local lastProgress=os.clock();local progressIndex=-1;local bestDistance=math.huge;local recovering=nil;local jumped={};local smoothed=Vector3.zero;local lastJump=0;local lastRetargetScan=0
+ local index=2;local started=os.clock();local lastProgress=os.clock();local progressIndex=-1;local bestDistance=math.huge;local recovering=nil;local jumped={};local smoothed=Vector3.zero;local lastJump=0;local lastRetargetScan=0;local recoveryJumps=0
+ local function tryJump(reason)
+  local now=os.clock()
+  if now-lastJump<C.JumpCooldown or h.FloorMaterial==Enum.Material.Air then return false end
+  local state=h:GetState()
+  if state==Enum.HumanoidStateType.Jumping or state==Enum.HumanoidStateType.Freefall or state==Enum.HumanoidStateType.Seated or state==Enum.HumanoidStateType.Dead then return false end
+  h.Jump=true
+  h:ChangeState(Enum.HumanoidStateType.Jumping)
+  lastJump=now
+  log("JUMP",reason.." waypoint="..index)
+  return true
+ end
  draw(points,opt.Survival);B.Moving=true
  while live(s) do
   local dt=RS.Heartbeat:Wait()
@@ -288,8 +299,8 @@ local function follow(points,target,s,opt)
   if os.clock()-started>(opt.Survival and C.SurvivalTimeout or C.TargetTimeout) then halt();return "TIMEOUT" end
   -- Follow the path in order. Never skip a stair, jump or corner waypoint.
   local wp=points[index]
-  if wp and wp.Action==Enum.PathWaypointAction.Jump and not jumped[index] and dist(r.Position,wp.Position)<4.5 and math.abs(r.Position.Y-wp.Position.Y)<6 and os.clock()-lastJump>.9 and h.FloorMaterial~=Enum.Material.Air then
-   h.Jump=true;jumped[index]=true;lastJump=os.clock()
+  if wp and wp.Action==Enum.PathWaypointAction.Jump and not jumped[index] and dist(r.Position,wp.Position)<4.5 and math.abs(r.Position.Y-wp.Position.Y)<6 then
+   if tryJump("Path waypoint") then jumped[index]=true end
   end
   while index<=#points do
    local nextPoint=points[index]
@@ -309,19 +320,24 @@ local function follow(points,target,s,opt)
   else
    B.Desired=Vector3.zero;smoothed=Vector3.zero
   end
-  local distance=(aim-r.Position).Magnitude
+  -- Measure horizontal progress so a vertical jump alone cannot hide a stuck route.
+  local distance=dist(r.Position,aim)
   if progressIndex~=index then
-   progressIndex=index;bestDistance=distance;lastProgress=os.clock();recovering=nil
+   progressIndex=index;bestDistance=distance;lastProgress=os.clock();recovering=nil;recoveryJumps=0
   elseif distance<bestDistance-C.MoveThreshold then
-   bestDistance=distance;lastProgress=os.clock();recovering=nil
+   bestDistance=distance;lastProgress=os.clock();recovering=nil;recoveryJumps=0
   end
   if os.clock()-lastProgress>C.StuckSeconds then
    if not recovering then
-    recovering=os.clock();B.Stats.Stuck+=1
+    recovering=os.clock();recoveryJumps=0;B.Stats.Stuck+=1
     log("RECOVERY",("waypoint=%d distance=%.2f height=%.2f"):format(index,distance,aim.Y-r.Position.Y))
-    if delta.Magnitude>.01 then B.Desired=delta.Unit end
-    if h.FloorMaterial~=Enum.Material.Air then h.Jump=true end
-   elseif os.clock()-recovering>C.RecoverySeconds then halt();return "STUCK" end
+   end
+   if delta.Magnitude>.01 then
+    B.Desired=delta.Unit;B.Moving=true
+   end
+   -- Try again after landing if the first normal jump did not clear the obstruction.
+   if recoveryJumps<C.RecoveryJumpLimit and tryJump("Obstacle recovery") then recoveryJumps+=1 end
+   if os.clock()-recovering>C.RecoverySeconds then halt();return "STUCK" end
   end
  end
  halt();return "CANCELLED"
@@ -438,13 +454,13 @@ end)
 end)
 task.spawn(function() while B.Alive do task.wait(15);save() end end)
 -- GUI
-local gui=Instance.new("ScreenGui");gui.Name="FisherCandyV299";gui.ResetOnSpawn=false;gui.Parent=PG;B.Gui=gui
+local gui=Instance.new("ScreenGui");gui.Name="FisherCandyV300";gui.ResetOnSpawn=false;gui.Parent=PG;B.Gui=gui
 local panel=Instance.new("Frame");panel.Size=UDim2.fromOffset(340,420);panel.Position=UDim2.new(.5,-170,.5,-210);panel.BackgroundColor3=Color3.fromRGB(23,27,39);panel.BorderSizePixel=0;panel.Active=true;panel.Parent=gui
 Instance.new("UICorner",panel).CornerRadius=UDim.new(0,10)
 local function label(t,y,size)
  local l=Instance.new("TextLabel");l.BackgroundTransparency=1;l.Size=UDim2.new(1,-20,0,24);l.Position=UDim2.fromOffset(10,y);l.Text=t;l.TextColor3=Color3.new(1,1,1);l.TextSize=size or 13;l.Font=Enum.Font.Gotham;l.Parent=panel;return l
 end
-local title=label("FisherCandy V29.9",8,19);title.Font=Enum.Font.GothamBold
+local title=label("FisherCandy V30.0",8,19);title.Font=Enum.Font.GothamBold
 label("DYNAMIC TOKEN DETECTION",36,11)
 local function button(t,y,color)
  local b=Instance.new("TextButton");b.Size=UDim2.new(1,-20,0,38);b.Position=UDim2.fromOffset(10,y);b.Text=t;b.TextColor3=Color3.new(1,1,1);b.TextSize=13;b.Font=Enum.Font.GothamBold;b.BackgroundColor3=color;b.Parent=panel;Instance.new("UICorner",b).CornerRadius=UDim.new(0,8);return b
@@ -502,11 +518,11 @@ function B:Destroy()
  self.Alive=false;self.Enabled=false;self.Serial+=1;self.ScanSerial+=1;halt()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V29.9 stopped");save()
+ log("SHUTDOWN","V30.0 stopped");save()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V29.9 ready; starts OFF; steering priority Character+1")
-print("[FisherCandy V29.9] Ready; enable AUTO COLLECT in the GUI")
-print("[FisherCandy V29.9] Log:",fname)
+log("BOT_START","V30.0 ready; starts OFF; steering priority Character+1")
+print("[FisherCandy V30.0] Ready; enable AUTO COLLECT in the GUI")
+print("[FisherCandy V30.0] Log:",fname)
