@@ -1,4 +1,4 @@
--- Drift V2.2.1 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V2.2.2 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 local G = getgenv()
 -- The integrated noclip replaces the standalone FisherNoclipMini controller (credit @ItzOnlyFisher).
@@ -14,9 +14,9 @@ local UIS=game:GetService("UserInputService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
 local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyAltitudeTolerance=1.25,FlyFloorTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
-local B={Alive=true,Enabled=false,MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpHeight=7.2,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
+local B={Alive=true,Enabled=false,MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V221_"..os.time()..".txt"
+local fname="Drift/Movement_V222_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 -- Per-account preferences. Collection always starts disabled.
 local HttpService=game:GetService("HttpService")
@@ -40,15 +40,15 @@ local function loadSettings()
   local valid,key=pcall(function() return Enum.KeyCode[data.NoclipKey] end)
   if valid and key and key~=Enum.KeyCode.Unknown and key~=Enum.KeyCode.Escape and data.NoclipKey~=B.ToggleKey then B.NoclipKey=data.NoclipKey end
  end
- if type(data.WalkSpeed)=="number" then B.WalkSpeed=math.clamp(data.WalkSpeed,8,80) end
- if type(data.JumpHeight)=="number" then B.JumpHeight=math.clamp(data.JumpHeight,2,35) end
+ if type(data.WalkSpeed)=="number" then B.WalkSpeed=math.floor(math.clamp(data.WalkSpeed,8,80)+.5) end
+ if type(data.JumpPower)=="number" then B.JumpPower=math.floor(math.clamp(data.JumpPower,0,150)+.5) end
  if type(data.FloatX)=="number" then B.FloatX=math.clamp(data.FloatX,0,1) end
  if type(data.FloatY)=="number" then B.FloatY=math.clamp(data.FloatY,0,1) end
  if B.NoclipKey==B.ToggleKey then B.NoclipKey=B.ToggleKey=="E" and "N" or "E" end
 end
 local function saveSettings()
  if type(writefile)~="function" then return false end
- local data={MovementMode=B.MovementMode,FlySpeed=C.FlySpeed,ToggleKey=B.ToggleKey,NoclipKey=B.NoclipKey,WalkSpeed=B.WalkSpeed,JumpHeight=B.JumpHeight,FloatX=B.FloatX,FloatY=B.FloatY}
+ local data={MovementMode=B.MovementMode,FlySpeed=C.FlySpeed,ToggleKey=B.ToggleKey,NoclipKey=B.NoclipKey,WalkSpeed=B.WalkSpeed,JumpPower=B.JumpPower,FloatX=B.FloatX,FloatY=B.FloatY}
  for _,key in ipairs(settingsKeys) do data[key]=B[key] end
  return pcall(function() writefile(configPath,HttpService:JSONEncode(data)) end)
 end
@@ -57,7 +57,7 @@ local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.2.1]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.2.2]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -115,8 +115,8 @@ local function updatePlayerOverrides()
  elseif state.Walk~=nil then h.WalkSpeed=state.Walk;state.Walk=nil end
  if B.JumpOverride then
   if not state.Jump then state.Jump={Height=h.JumpHeight,Power=h.JumpPower,UsePower=h.UseJumpPower} end
-  h.UseJumpPower=false
-  if h.JumpHeight~=B.JumpHeight then h.JumpHeight=B.JumpHeight end
+  h.UseJumpPower=true
+  if h.JumpPower~=B.JumpPower then h.JumpPower=B.JumpPower end
  elseif state.Jump then
   h.JumpHeight=state.Jump.Height;h.JumpPower=state.Jump.Power;h.UseJumpPower=state.Jump.UsePower;state.Jump=nil
  end
@@ -214,7 +214,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV221"
+local bindName="DriftSteerV222"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -230,7 +230,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV221Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV222Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath or B.LowPerformance then return end
@@ -912,7 +912,7 @@ local function updateGunESP(gun)
   gunOverlay={Gun=gun,Highlight=hl,Billboard=bb,Text=txt}
  end
  local _,root=character()
- gunOverlay.Text.Text=root and ("DROPPED GUN | %d studs"):format(math.floor((gun.Position-root.Position).Magnitude+.5)) or "DROPPED GUN"
+ gunOverlay.Text.Text=root and ("DROPPED GUN | %d"):format(math.floor((gun.Position-root.Position).Magnitude+.5)) or "DROPPED GUN"
 end
 local function canPullGun(gun)
  return B.Alive and B.AutoGrabGun and inRound(P) and roleOf(P)=="innocent" and gunOK(gun) and not (B.Enabled and B.Full)
@@ -1056,7 +1056,7 @@ local function buildGUI()
    AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
   round(b,8);return b
  end
- local gui=new("ScreenGui",nil,{Name="DriftV221",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ local gui=new("ScreenGui",nil,{Name="DriftV222",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
  -- Prefer the executor's overlay layer; ordinary PlayerGui remains a fallback.
  local parent
  if type(gethui)=="function" then
@@ -1082,7 +1082,7 @@ local function buildGUI()
  emblem.TextXAlignment=Enum.TextXAlignment.Center
  local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
  logo.TextXAlignment=Enum.TextXAlignment.Center
- label(sidebar,"v2.2.1",20,405,125,22,12,theme.muted)
+ label(sidebar,"v2.2.2",20,405,125,22,12,theme.muted)
  local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
  local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
  title.Active=true;logo.Active=true;emblem.Active=true
@@ -1200,14 +1200,14 @@ local function buildGUI()
   local function refreshSlider()
    local ratio=math.clamp((B[field]-minValue)/(maxValue-minValue),0,1)
    filled.Size=UDim2.fromScale(ratio,1);knob.Position=UDim2.fromScale(ratio,.5)
-   valueText.Text=("%.1f"):format(B[field])
+   valueText.Text=("%d"):format(math.floor(B[field]+.5))
    enabled.Text=B[flag] and "ON" or "OFF"
    enabled.BackgroundColor3=B[flag] and theme.accentDark or theme.off
    enabled.TextColor3=B[flag] and theme.accent or theme.white
   end
   local function updateSlider(x)
    local ratio=math.clamp((x-bar.AbsolutePosition.X)/math.max(1,bar.AbsoluteSize.X),0,1)
-   B[field]=math.floor((minValue+ratio*(maxValue-minValue))*10+.5)/10
+   B[field]=math.floor(minValue+ratio*(maxValue-minValue)+.5)
    refreshSlider();updatePlayerOverrides()
   end
   connect(bar.InputBegan,function(input)
@@ -1219,7 +1219,7 @@ local function buildGUI()
   table.insert(playerSliderRefresh,refreshSlider);refreshSlider()
  end
  playerSlider(193,"Walk Speed","WalkSpeed","WalkOverride",8,80)
- playerSlider(260,"Jump Height","JumpHeight","JumpOverride",2,35)
+ playerSlider(260,"Jump Power","JumpPower","JumpOverride",0,150)
  local afkStatus=label(player,"Anti-AFK status: waiting for idle event",4,330,475,27,12,theme.muted)
  local settings=pages.Settings
  local speedRow=new("Frame",settings,{Size=UDim2.fromOffset(484,68),BackgroundColor3=theme.surface,BorderSizePixel=0})
@@ -1371,13 +1371,13 @@ function B:Destroy()
  self.Alive=false;self.Enabled=false;self.Serial+=1;self.ScanSerial+=1;setManualNoclip(false);halt();restoreCharacterCollisions();restorePlayerOverrides()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V2.2.1 stopped");save();saveSettings()
+ log("SHUTDOWN","V2.2.2 stopped");save();saveSettings()
  clearRoleESP();clearGunESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V2.2.1 ready; starts OFF; steering priority Character+1")
-print("[Drift V2.2.1] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V2.2.1] Log:",fname)
+log("BOT_START","V2.2.2 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.2.2] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.2.2] Log:",fname)
