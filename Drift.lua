@@ -1,4 +1,4 @@
--- Drift V2.3.6 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V2.3.7 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 local G = getgenv()
 -- The integrated noclip replaces the standalone FisherNoclipMini controller (credit @ItzOnlyFisher).
@@ -13,10 +13,10 @@ local PF=game:GetService("PathfindingService")
 local UIS=game:GetService("UserInputService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
-local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyAltitudeTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
+local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyStallSeconds=1.35,FlyProgress=.55,FlyArrivalRadius=.65,FlyArrivalWait=.65,FlyAltitudeTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
 local B={Alive=true,Enabled=false,AutoVote=false,MultiVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V236_"..os.time()..".txt"
+local fname="Drift/Movement_V237_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 -- Per-account preferences. Collection always starts disabled.
 local HttpService=game:GetService("HttpService")
@@ -70,7 +70,7 @@ local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.3.6]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.3.7]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -255,7 +255,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV236"
+local bindName="DriftSteerV237"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -272,7 +272,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV236Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV237Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath or B.LowPerformance then return end
@@ -359,7 +359,7 @@ local function findMap(root)
  return chosen,holder
 end
 local function resetRound(reason)
- B.Serial+=1;halt();B.Full=false;B.FullCount=nil;B.Count=nil;B.KnownMurderer=nil;B.Danger=nil;B.LastDangerCheck=0;B.LastEquipTry=0;B.FlightExpectedY=nil;B.FlightRecoveryUntil=nil;B.PriorityCoin=nil;B.LastSwitch=0;B.BadCoins={};B.BadPoints={};B.Points={};B.Scanned=nil;B.ScanSerial+=1;B.Scanning=false;clearVisual();B.Stats.Resets+=1
+ B.Serial+=1;halt();B.Full=false;B.FullCount=nil;B.Count=nil;B.KnownMurderer=nil;B.Danger=nil;B.LastDangerCheck=0;B.LastEquipTry=0;B.FlightExpectedY=nil;B.FlightRecoveryUntil=nil;B.LastFlightClearance=nil;B.FlightNoRouteReason=nil;B.PriorityCoin=nil;B.LastSwitch=0;B.BadCoins={};B.BadPoints={};B.Points={};B.Scanned=nil;B.ScanSerial+=1;B.Scanning=false;clearVisual();B.Stats.Resets+=1
  B.Mode=B.Enabled and "COLLECT" or "IDLE";B.Status="New round";log("ROUND_RESET",reason)
 end
 -- Latch the finished container until it is removed or a genuine map re-entry
@@ -597,15 +597,18 @@ end
 local function selectCoin(root,holder,s)
  if B.MovementMode=="FLY" then
   if os.clock()<(B.FlightRecoveryUntil or 0) then return end
-  -- Normal settling between tokens changes Y; revalidate the current floor
-  -- instead of comparing against a stale altitude from the previous flight.
+  -- A token can disappear while the avatar is inside an obstruction. Do not
+  -- require a valid floor ray at the departure point in that situation.
+  -- The start and destination still have to stay inside the map bounds.
   local floor=mapFloor(root.Position)
-  if not floor then return end
-  local clearance=root.Position.Y-floor
-  if clearance<1 or clearance>5.5 then return end
+  local clearance=floor and root.Position.Y-floor or nil
+  local supported=clearance~=nil and clearance>=1 and clearance<=5.5
+  if supported then B.LastFlightClearance=math.clamp(clearance,1.5,3.5) end
+  clearance=B.LastFlightClearance or 2.75
   if not B.Map or not B.Map:IsA("Model") then return end
   local ok,box,size=pcall(function() return B.Map:GetBoundingBox() end)
   if not ok then return end
+  B.FlightNoRouteReason=supported and "No reachable snow tokens" or "Recovering from obstruction"
   local candidates={}
   for _,coin in ipairs(holder:GetChildren()) do
    if coinOK(coin,holder) and os.clock()>=(B.BadCoins[coin] or 0) and targetSafe(root,coin.Position) then
@@ -620,10 +623,14 @@ local function selectCoin(root,holder,s)
    if coinOK(coin,holder) then
     local targetFloor=mapFloor(coin.Position+Vector3.new(0,.35,0))
     if targetFloor and coin.Position.Y>=targetFloor-.5 and coin.Position.Y<=targetFloor+4 then
-     local goal=Vector3.new(coin.Position.X,targetFloor+math.clamp(clearance,1.5,3.5),coin.Position.Z)
-     local points=directFlight(root,goal,box,size)
+     local goal=Vector3.new(coin.Position.X,targetFloor+clearance,coin.Position.Z)
+     -- An unverified departure may escape at the current floor or a nearby
+     -- level; do not launch upward toward a remote floor from a stuck spot.
+     local points=(supported or math.abs(goal.Y-root.Position.Y)<=14) and directFlight(root,goal,box,size) or nil
      if points then
       B.FlightExpectedY=root.Position.Y
+      B.FlightNoRouteReason=nil
+      if not supported then log("FLIGHT_ESCAPE","Departing obstructed floor") end
       log("FLIGHT_PLAN",("NOCLIP_DIRECT startY=%.2f goalY=%.2f"):format(root.Position.Y,goal.Y))
       return coin,points,true
      end
@@ -673,6 +680,7 @@ local function flyFollow(points,target,s,opt)
  local started=os.clock()
  local arrivedAt=nil
  local index=2
+ local bestDistance=math.huge;local lastProgress=started
  local finalGoal=points[#points].Position
  local lowY=math.min(expectedY,finalGoal.Y)-C.FlyRouteMargin
  local highY=math.max(expectedY,finalGoal.Y)+C.FlyRouteMargin
@@ -697,15 +705,29 @@ local function flyFollow(points,target,s,opt)
   local distance=delta.Magnitude
   r.AssemblyLinearVelocity=Vector3.zero
   r.AssemblyAngularVelocity=Vector3.zero
-  if distance<=.25 then
+  local now=os.clock()
+  if distance<=C.FlyArrivalRadius then
    if index<#points then
-    index+=1;arrivedAt=nil
+    index+=1;arrivedAt=nil;bestDistance=math.huge;lastProgress=now
    else
-    arrivedAt=arrivedAt or os.clock()
-    if os.clock()-arrivedAt>.4 then halt();return "REACHED" end
+    arrivedAt=arrivedAt or now
+    -- Hold the validated endpoint so gravity cannot reset the arrival timer
+    -- on every frame while waiting for the token's touch event.
+    r.CFrame=r.CFrame+delta
+    expectedY=goal.Y;B.FlightExpectedY=expectedY
+    if now-arrivedAt>C.FlyArrivalWait then
+     log("FLIGHT_NO_PICKUP","Token remained after arrival")
+     halt();return "NOT_COLLECTED"
+    end
    end
   else
-   arrivedAt=nil
+   if distance>C.FlyArrivalRadius*2 then arrivedAt=nil end
+   if distance<bestDistance-C.FlyProgress then bestDistance=distance;lastProgress=now end
+   if now-lastProgress>C.FlyStallSeconds and not arrivedAt then
+    B.Stats.Stuck+=1
+    log("FLIGHT_STUCK",("distance=%.2f elapsed=%.2f"):format(distance,now-lastProgress))
+    halt();return "FLIGHT_STUCK"
+   end
    local step=math.min(distance,C.FlySpeed*math.clamp(dt,0,.1),3.5)
    local nextPosition=r.Position+delta.Unit*step
    if nextPosition.Y<lowY or nextPosition.Y>highY then
@@ -927,7 +949,7 @@ end)
         if live(s) and coinOK(nextCoin,B.Coins) then B.PriorityCoin=nextCoin end
        elseif result=="REACHED" then B.Stats.Reached+=1;B.BadCoins[coin]=os.clock()+2
        elseif result=="DANGER" then B.BadCoins[coin]=os.clock()+3
-       elseif result=="HEIGHT_LIMIT" or result=="ALTITUDE_CHANGED" then B.BadCoins[coin]=os.clock()+3
+       elseif result=="HEIGHT_LIMIT" or result=="ALTITUDE_CHANGED" or result=="FLIGHT_STUCK" or result=="NOT_COLLECTED" then B.BadCoins[coin]=os.clock()+4
        elseif result=="STUCK" or result=="TIMEOUT" then B.BadCoins[coin]=os.clock()+C.FailedCoinTTL end
       else halt();log("ERROR",result) end
       clearVisual()
@@ -944,7 +966,7 @@ end)
       else
        if B.Enabled then
         if B.MovementMode=="FLY" and os.clock()<(B.FlightRecoveryUntil or 0) then B.Status="Flight recovering: height changed"
-        else B.Status=B.MovementMode=="FLY" and "No safe flight route" or "Searching for snow tokens" end
+        else B.Status=B.MovementMode=="FLY" and (B.FlightNoRouteReason or "No safe flight route") or "Searching for snow tokens" end
        end
        task.wait(.6)
       end
@@ -1350,7 +1372,7 @@ local function buildGUI()
    AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
   round(b,8);return b
  end
- local gui=new("ScreenGui",nil,{Name="DriftV236",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ local gui=new("ScreenGui",nil,{Name="DriftV237",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
  -- Prefer the executor's overlay layer; ordinary PlayerGui remains a fallback.
  local parent
  if type(gethui)=="function" then
@@ -1376,7 +1398,7 @@ local function buildGUI()
  emblem.TextXAlignment=Enum.TextXAlignment.Center
  local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
  logo.TextXAlignment=Enum.TextXAlignment.Center
- label(sidebar,"v2.3.6",20,405,125,22,12,theme.muted)
+ label(sidebar,"v2.3.7",20,405,125,22,12,theme.muted)
  local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
  local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
  title.Active=true;logo.Active=true;emblem.Active=true
@@ -1430,7 +1452,7 @@ local function buildGUI()
  end
  local function changeMovement(value)
   if B.MovementMode==value then return end
-  B.Serial+=1;halt();clearVisual();B.FlightExpectedY=nil;B.FlightRecoveryUntil=nil;B.PriorityCoin=nil;B.BadCoins={};B.LastSwitch=0
+  B.Serial+=1;halt();clearVisual();B.FlightExpectedY=nil;B.FlightRecoveryUntil=nil;B.LastFlightClearance=nil;B.FlightNoRouteReason=nil;B.PriorityCoin=nil;B.BadCoins={};B.LastSwitch=0
   B.MovementMode=value;B.Status=B.Enabled and "Switching movement mode" or "Ready"
   saveSettings();log("MOVEMENT_MODE",value)
  end
@@ -1733,13 +1755,13 @@ function B:Destroy()
  self.Alive=false;self.Enabled=false;self.Serial+=1;self.ScanSerial+=1;setManualNoclip(false);halt();restoreCharacterCollisions();restorePlayerOverrides()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V2.3.6 stopped");save();saveSettings()
+ log("SHUTDOWN","V2.3.7 stopped");save();saveSettings()
  clearRoleESP();clearGunESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V2.3.6 ready; starts OFF; steering priority Character+1")
-print("[Drift V2.3.6] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V2.3.6] Log:",fname)
+log("BOT_START","V2.3.7 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.3.7] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.3.7] Log:",fname)
