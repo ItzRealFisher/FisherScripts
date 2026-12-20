@@ -1,4 +1,4 @@
--- Drift V2.0.1 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V2.1.0 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 local G = getgenv()
 if G.DriftFarm and type(G.DriftFarm.Destroy)=="function" then pcall(function() G.DriftFarm:Destroy() end) end
@@ -12,14 +12,14 @@ local UIS=game:GetService("UserInputService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
 local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyAltitudeTolerance=1.25,FlyFloorTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
-local B={Alive=true,Enabled=false,MovementMode="WALK",Flight=nil,ShowPath=true,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
+local B={Alive=true,Enabled=false,MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V201_"..os.time()..".txt"
+local fname="Drift/Movement_V210_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 -- Per-account preferences. Collection always starts disabled.
 local HttpService=game:GetService("HttpService")
 local configPath="Drift/Settings_"..tostring(P.UserId)..".json"
-local settingsKeys={"ShowPath","RoleESP","ShowNames","ShowHighlights","AvoidMurderer","EquipFull","LowPerformance","AntiAFK","AntiFling"}
+local settingsKeys={"ShowPath","GunESP","AutoGrabGun","RoleESP","ShowNames","ShowHighlights","AvoidMurderer","EquipFull","LowPerformance","AntiAFK","AntiFling"}
 local function loadSettings()
  if type(readfile)~="function" then return end
  local ok,data=pcall(function()
@@ -48,7 +48,7 @@ local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.0.1]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.1.0]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -148,7 +148,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV201"
+local bindName="DriftSteerV210"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -164,7 +164,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV201Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV210Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath or B.LowPerformance then return end
@@ -806,6 +806,102 @@ end)
  end
 end)
 task.spawn(function() while B.Alive do task.wait(15);save() end end)
+-- Direct-map gun discovery: the confirmed object is Workspace.<Map>.GunDrop (Part).
+local function gunOK(gun)
+ return gun and gun:IsA("BasePart") and gun.Name=="GunDrop" and gun:IsDescendantOf(WS)
+end
+local function findDroppedGun()
+ if B.Map then
+  local gun=B.Map:FindFirstChild("GunDrop")
+  if gunOK(gun) then return gun end
+ end
+ for _,map in ipairs(WS:GetChildren()) do
+  if map:IsA("Model") or map:IsA("Folder") then
+   local gun=map:FindFirstChild("GunDrop")
+   if gunOK(gun) then return gun end
+  end
+ end
+ return nil
+end
+local gunOverlay
+local function clearGunESP()
+ if gunOverlay then
+  gunOverlay.Highlight:Destroy();gunOverlay.Billboard:Destroy();gunOverlay=nil
+ end
+end
+local function updateGunESP(gun)
+ if not B.GunESP or B.LowPerformance or not gunOK(gun) then clearGunESP();return end
+ if gunOverlay and gunOverlay.Gun~=gun then clearGunESP() end
+ if not gunOverlay then
+  local gold=Color3.fromRGB(255,211,65)
+  local hl=Instance.new("Highlight")
+  hl.Name="DriftGunESP";hl.Adornee=gun;hl.DepthMode=Enum.HighlightDepthMode.AlwaysOnTop
+  hl.FillColor=gold;hl.OutlineColor=gold;hl.FillTransparency=.65;hl.OutlineTransparency=0;hl.Parent=gun
+  local bb=Instance.new("BillboardGui")
+  bb.Name="DriftGunLabel";bb.Adornee=gun;bb.AlwaysOnTop=true;bb.Size=UDim2.fromOffset(180,32)
+  bb.StudsOffsetWorldSpace=Vector3.new(0,1.5,0);bb.MaxDistance=500;bb.Parent=PG
+  local txt=Instance.new("TextLabel")
+  txt.BackgroundTransparency=1;txt.Size=UDim2.fromScale(1,1);txt.Font=Enum.Font.GothamBold
+  txt.TextColor3=gold;txt.TextStrokeTransparency=.2;txt.TextSize=13;txt.Parent=bb
+  gunOverlay={Gun=gun,Highlight=hl,Billboard=bb,Text=txt}
+ end
+ local _,root=character()
+ gunOverlay.Text.Text=root and ("DROPPED GUN | %d studs"):format(math.floor((gun.Position-root.Position).Magnitude+.5)) or "DROPPED GUN"
+end
+local function canPullGun(gun)
+ return B.Alive and B.AutoGrabGun and inRound(P) and roleOf(P)=="innocent" and gunOK(gun) and not (B.Enabled and B.Full)
+end
+local function pullGun(gun)
+ local _,root=character()
+ if not root or not canPullGun(gun) then return false end
+ -- Move only the drop locally, never the player. Server ownership may reject this.
+ local original=gun.CFrame
+ local destination=root.CFrame
+ local moved,moveErr=pcall(function() gun.CFrame=destination end)
+ local touched=false
+ if type(firetouchinterest)=="function" and gunOK(gun) and root.Parent then
+  local ok=pcall(function()
+   firetouchinterest(root,gun,0)
+   task.wait(.08)
+   if gunOK(gun) and root.Parent then firetouchinterest(root,gun,1) end
+  end)
+  touched=ok
+ end
+ log("GUN_PULL",("moved=%s touch=%s"):format(tostring(moved),tostring(touched)))
+ if not moved then log("GUN_PULL_ERROR",tostring(moveErr)) end
+ task.wait(.5)
+ local role=roleOf(P)
+ local acquired=role=="hero" or role=="sheriff"
+ -- Do not leave an uncollected drop in a locally modified position.
+ if moved and gunOK(gun) and (gun.Position-destination.Position).Magnitude<1.5 then
+  pcall(function() gun.CFrame=original end)
+ end
+ if acquired then log("GUN_PICKUP","Role="..tostring(role));if not B.Enabled then B.Status="Gun collected" end
+ else log("GUN_PULL_UNCONFIRMED","Role="..tostring(role));if not B.Enabled then B.Status="Gun pull not confirmed" end end
+ return acquired
+end
+task.spawn(function()
+ local lastGun=nil
+ local attempts=0
+ local nextAttempt=0
+ while B.Alive do
+  if B.GunESP or B.AutoGrabGun then
+   local gun=findDroppedGun()
+   if gun~=lastGun then lastGun=gun;attempts=0;nextAttempt=0 end
+   updateGunESP(gun)
+   if canPullGun(gun) and attempts<2 and os.clock()>=nextAttempt then
+    attempts+=1;nextAttempt=os.clock()+2
+    if not B.Enabled then B.Status="Pulling dropped gun" end
+    local ok,err=pcall(pullGun,gun)
+    if not ok then log("GUN_PULL_ERROR",err) end
+   end
+  else
+   clearGunESP();lastGun=nil;attempts=0;nextAttempt=0
+  end
+  task.wait(B.LowPerformance and .75 or .35)
+ end
+ clearGunESP()
+end)
 -- Optional client-only role overlay. Independent of collection and path visuals.
 local roleColors={
  murderer=Color3.fromRGB(255,75,75),
@@ -894,7 +990,7 @@ local function buildGUI()
    AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
   round(b,8);return b
  end
- local gui=new("ScreenGui",nil,{Name="DriftV201",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ local gui=new("ScreenGui",nil,{Name="DriftV210",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
  -- Prefer the executor's overlay layer; ordinary PlayerGui remains a fallback.
  local parent
  if type(gethui)=="function" then
@@ -920,7 +1016,7 @@ local function buildGUI()
  emblem.TextXAlignment=Enum.TextXAlignment.Center
  local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
  logo.TextXAlignment=Enum.TextXAlignment.Center
- label(sidebar,"v2.0.1",20,405,125,22,12,theme.muted)
+ label(sidebar,"v2.1.0",20,405,125,22,12,theme.muted)
  local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
  local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
  title.Active=true;logo.Active=true;emblem.Active=true
@@ -999,15 +1095,17 @@ local function buildGUI()
  setting(farm,104,"Avoid Murderer","AvoidMurderer")
  setting(farm,154,"Equip Weapon When Full","EquipFull")
  setting(farm,204,"Show Route","ShowPath",function(value) if not value then clearVisual() end end)
+ setting(farm,254,"Auto Grab Gun (Pull)","AutoGrabGun")
  local visual=pages.Visuals
  setting(visual,0,"Role ESP","RoleESP",function(value) if value then updateRoleESP() else clearRoleESP() end end)
  setting(visual,50,"Player Names & Roles","ShowNames",function() updateRoleESP() end)
  setting(visual,100,"Role Outlines","ShowHighlights",function() updateRoleESP() end)
- label(visual,"Role colours",4,163,470,22,13,theme.muted)
+ setting(visual,150,"Dropped Gun ESP","GunESP",function(value) if not value then clearGunESP() end end)
+ label(visual,"Role colours",4,205,470,22,13,theme.muted)
  local names={"murderer","sheriff","hero","innocent"}
  for i,role in ipairs(names) do
   local x=((i-1)%2)*242+4
-  local y=192+math.floor((i-1)/2)*36
+  local y=233+math.floor((i-1)/2)*36
   local swatch=new("Frame",visual,{Position=UDim2.fromOffset(x,y+8),Size=UDim2.fromOffset(12,12),BackgroundColor3=roleColors[role],BorderSizePixel=0})
   round(swatch,4)
   label(visual,role:sub(1,1):upper()..role:sub(2),x+23,y,202,28,14)
@@ -1041,7 +1139,7 @@ local function buildGUI()
  end)
  speedRefresh()
  setting(settings,78,"Low Performance Mode","LowPerformance",function(value)
-  if value then clearVisual();clearRoleESP() elseif B.RoleESP then updateRoleESP() end
+  if value then clearVisual();clearRoleESP();clearGunESP() elseif B.RoleESP then updateRoleESP() end
  end)
  label(settings,"Reduces visual rendering for multi-client farming.",5,123,475,23,11,theme.muted)
  local saveConfig=button(settings,"Save Settings",0,156,236,39,theme.surface);stroke(saveConfig)
@@ -1154,13 +1252,13 @@ function B:Destroy()
  self.Alive=false;self.Enabled=false;self.Serial+=1;self.ScanSerial+=1;halt()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V2.0.1 stopped");save();saveSettings()
- clearRoleESP()
+ log("SHUTDOWN","V2.1.0 stopped");save();saveSettings()
+ clearRoleESP();clearGunESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V2.0.1 ready; starts OFF; steering priority Character+1")
-print("[Drift V2.0.1] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V2.0.1] Log:",fname)
+log("BOT_START","V2.1.0 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.1.0] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.1.0] Log:",fname)
