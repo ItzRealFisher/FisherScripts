@@ -1,4 +1,4 @@
--- Drift V2.3.2 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V2.3.3 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 local G = getgenv()
 -- The integrated noclip replaces the standalone FisherNoclipMini controller (credit @ItzOnlyFisher).
@@ -13,10 +13,10 @@ local PF=game:GetService("PathfindingService")
 local UIS=game:GetService("UserInputService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
-local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyAltitudeTolerance=1.25,FlyFloorTolerance=1.5,FlyRouteMargin=1.5,FlyDirectGap=16,FlyDirectCandidates=15,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
-local B={Alive=true,Enabled=false,AutoVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
+local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyAltitudeTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
+local B={Alive=true,Enabled=false,AutoVote=false,MultiVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V232_"..os.time()..".txt"
+local fname="Drift/Movement_V233_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 -- Per-account preferences. Collection always starts disabled.
 local HttpService=game:GetService("HttpService")
@@ -29,7 +29,7 @@ local function knownMapList()
  table.sort(list,function(a,b) return a:lower()<b:lower() end)
  return list
 end
-local settingsKeys={"AutoVote","ShowPath","GunESP","AutoGrabGun","RoleESP","ShowNames","ShowHighlights","AvoidMurderer","EquipFull","LowPerformance","AntiAFK","AntiFling","WalkOverride","JumpOverride"}
+local settingsKeys={"AutoVote","MultiVote","ShowPath","GunESP","AutoGrabGun","RoleESP","ShowNames","ShowHighlights","AvoidMurderer","EquipFull","LowPerformance","AntiAFK","AntiFling","WalkOverride","JumpOverride"}
 local function loadSettings()
  if type(readfile)~="function" then return end
  local ok,data=pcall(function()
@@ -69,7 +69,7 @@ local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.3.2]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.3.3]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -226,7 +226,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV232"
+local bindName="DriftSteerV233"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -242,7 +242,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV232Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV233Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath or B.LowPerformance then return end
@@ -513,54 +513,14 @@ local function mapFloor(position)
  local hit=WS:Raycast(position+Vector3.new(0,.25,0),Vector3.new(0,-9,0),params)
  return hit and hit.Normal.Y>.55 and hit.Position.Y or nil
 end
-local function directFlight(root,goal,originFloor,targetFloor)
- if math.abs(originFloor-targetFloor)>C.FlyFloorTolerance then return nil end
- local start=root.Position
- -- Noclip should cross walls. Permit short interrupted floor samples, but reject
- -- long unsupported stretches and destinations outside the map's horizontal bounds.
- if not B.Map or not B.Map:IsA("Model") then return nil end
- local ok,box,size=pcall(function() return B.Map:GetBoundingBox() end)
- if not ok then return nil end
+-- Straight noclip flight; valid endpoints keep the segment inside map bounds.
+local function directFlight(root,goal,box,size)
  local function inBounds(p)
-  local localPoint=box:PointToObjectSpace(p)
-  return math.abs(localPoint.X)<=size.X/2+.5 and math.abs(localPoint.Z)<=size.Z/2+.5
+  local v=box:PointToObjectSpace(p)
+  return math.abs(v.X)<=size.X/2+.5 and math.abs(v.Y)<=size.Y/2+.5 and math.abs(v.Z)<=size.Z/2+.5
  end
- if not inBounds(start) or not inBounds(goal) then return nil end
- local length=(goal-start).Magnitude
- local steps=math.max(1,math.ceil(length/4))
- local gap=0;local supported=0;local stride=length/steps
- for i=0,steps do
-  local p=start:Lerp(goal,i/steps)
-  if not inBounds(p) then return nil end
-  local floor=mapFloor(p)
-  if floor and math.abs(floor-originFloor)<=C.FlyFloorTolerance then
-   gap=0;supported+=1
-  else
-   gap+=stride
-   if gap>C.FlyDirectGap then return nil end
-  end
- end
- if supported/(steps+1)<.35 then return nil end
- return direct(start,goal)
-end
-local function planFlight(root,goal,originFloor,targetFloor,clearance,s)
- local start=root.Position
- -- For level changes, use the map's navigable stair/landing route, but fly along it.
- local path=route(start,goal,s)
- if not path then return nil end
- local minY=math.min(start.Y,goal.Y)-C.FlyRouteMargin
- local maxY=math.max(start.Y,goal.Y)+C.FlyRouteMargin
- local result={{Position=start,Action=Enum.PathWaypointAction.Walk}}
- for i=2,#path-1 do
-  local p=path[i].Position
-  local floor=mapFloor(p+Vector3.new(0,.8,0))
-  if not floor then return nil end
-  local adjusted=Vector3.new(p.X,floor+clearance,p.Z)
-  if adjusted.Y<minY or adjusted.Y>maxY then return nil end
-  table.insert(result,{Position=adjusted,Action=Enum.PathWaypointAction.Walk})
- end
- table.insert(result,{Position=goal,Action=Enum.PathWaypointAction.Walk})
- return result
+ if not inBounds(root.Position) or not inBounds(goal) then return nil end
+ return direct(root.Position,goal)
 end
 local function selectCoin(root,holder,s)
  if B.MovementMode=="FLY" then
@@ -573,6 +533,9 @@ local function selectCoin(root,holder,s)
   if not floor then return end
   local clearance=root.Position.Y-floor
   if clearance<1 or clearance>5.5 then return end
+  if not B.Map or not B.Map:IsA("Model") then return end
+  local ok,box,size=pcall(function() return B.Map:GetBoundingBox() end)
+  if not ok then return end
   local candidates={}
   for _,coin in ipairs(holder:GetChildren()) do
    if coinOK(coin,holder) and os.clock()>=(B.BadCoins[coin] or 0) and targetSafe(root,coin.Position) then
@@ -581,36 +544,20 @@ local function selectCoin(root,holder,s)
    end
   end
   table.sort(candidates,function(a,b) return a.d<b.d end)
-  local routed={}
-  -- Consider nearby same-floor shortcuts before spending time computing paths.
-  for i=1,math.min(#candidates,C.FlyDirectCandidates) do
+  for _,entry in ipairs(candidates) do
    if not live(s) then return end
-   local coin=candidates[i].coin
+   local coin=entry.coin
    if coinOK(coin,holder) then
     local targetFloor=mapFloor(coin.Position+Vector3.new(0,.35,0))
     if targetFloor and coin.Position.Y>=targetFloor-.5 and coin.Position.Y<=targetFloor+4 then
-     local goal=Vector3.new(coin.Position.X,targetFloor+clearance,coin.Position.Z)
-     local points=directFlight(root,goal,floor,targetFloor)
-     if points and live(s) and coinOK(coin,holder) then
+     local goal=Vector3.new(coin.Position.X,targetFloor+math.clamp(clearance,1.5,3.5),coin.Position.Z)
+     local points=directFlight(root,goal,box,size)
+     if points then
       B.FlightExpectedY=root.Position.Y
-      log("FLIGHT_PLAN",("DIRECT startY=%.2f goalY=%.2f"):format(root.Position.Y,goal.Y))
+      log("FLIGHT_PLAN",("NOCLIP_DIRECT startY=%.2f goalY=%.2f"):format(root.Position.Y,goal.Y))
       return coin,points,true
      end
-     table.insert(routed,{coin=coin,goal=goal,floor=targetFloor})
     end
-   end
-  end
-  for i=1,math.min(#routed,C.MaxAttempts) do
-   if not live(s) then return end
-   local entry=routed[i];local coin=entry.coin
-   if coinOK(coin,holder) then
-    local points=planFlight(root,entry.goal,floor,entry.floor,clearance,s)
-    if points and live(s) and coinOK(coin,holder) then
-     B.FlightExpectedY=root.Position.Y
-     log("FLIGHT_PLAN",("ROUTED startY=%.2f goalY=%.2f points=%d"):format(root.Position.Y,entry.goal.Y,#points))
-     return coin,points,true
-    end
-    B.BadCoins[coin]=os.clock()+3
    end
   end
   return
@@ -647,7 +594,7 @@ local function flyFollow(points,target,s,opt)
  if not h then return "NO_CHARACTER" end
  halt()
  local expectedY=r.Position.Y
- local flight={Character=ch,Root=r,Collisions={}}
+ local flight={Character=ch,Root=r}
  B.Flight=flight
  applyFlightCollisions(flight)
  local started=os.clock()
@@ -670,6 +617,7 @@ local function flyFollow(points,target,s,opt)
   if not coinOK(opt.Coin,opt.Holder) then halt();B.Stats.Lost+=1;return "COIN_DISAPPEARED" end
   if os.clock()-started>C.FlyTimeout then halt();return "TIMEOUT" end
   applyFlightCollisions(flight)
+  h:Move(Vector3.zero,false)
   local goal=points[index].Position
   if not targetSafe(r,opt.Coin.Position) or not stepSafe(r,goal) then halt();log("EVADE","Unsafe flight target");return "DANGER" end
   local delta=goal-r.Position
@@ -1015,7 +963,7 @@ task.spawn(function()
  end
  clearGunESP()
 end)
--- Lobby voting, using the confirmed VotePads hierarchy and ordinary character movement.
+-- Lobby voting, using the confirmed VotePads hierarchy.
 local function trim(value) return (value:gsub("^%s+",""):gsub("%s+$","")) end
 local function voteOptions()
  local lobby=WS:FindFirstChild("Lobby")
@@ -1033,7 +981,7 @@ local function voteOptions()
    local name=trim(nameLabel.Text)
    local votes=tonumber(votesLabel.Text:match("(%d+)"))
    if name~="" and name:lower()~="map name" and votes~=nil then
-    table.insert(options,{Name=name,Pad=pad,Label=nameLabel,Gui=gui,Votes=votes,Index=i})
+    table.insert(options,{Name=name,Pad=pad,Label=nameLabel,Gui=gui,Votes=votes,Index=i,VotesLabel=votesLabel})
    end
   end
  end
@@ -1086,6 +1034,52 @@ local function walkVote(option)
  end
  halt();return false
 end
+-- Repeat only while the same lobby voting phase is open.
+local function repeatVote(option)
+ local total=0
+ local initial=voteOptions()
+ if #initial~=3 then return total end
+ local function sameSlate()
+  local current=voteOptions()
+  if #current~=3 then return false end
+  for i,entry in ipairs(initial) do
+   if current[i].Name~=entry.Name or current[i].Pad~=entry.Pad then return false end
+  end
+  return true
+ end
+ while B.MultiVote and voteStillOpen(option) and not B.Round and sameSlate() do
+  local h,r,ch=character()
+  if not h or not r then break end
+  local before=tonumber(option.VotesLabel.Text:match("(%d+)")) or 0
+  local pad=option.Pad
+  r.CFrame=pad.CFrame*CFrame.new(0,pad.Size.Y/2+math.clamp(h.HipHeight+r.Size.Y/2,2,4)+.15,0)
+  r.AssemblyLinearVelocity=Vector3.zero
+  local deadline=os.clock()+2
+  local registered=false
+  repeat
+   task.wait(.1)
+   if not B.MultiVote or not voteStillOpen(option) or P.Character~=ch or B.Round or not sameSlate() then return total end
+   local count=tonumber(option.VotesLabel.Text:match("(%d+)")) or 0
+   registered=count>before
+  until registered or os.clock()>=deadline
+  if not registered then B.VoteStatus="Vote not confirmed";break end
+  total+=1
+  log("MULTI_VOTE",option.Name.." confirmed "..total)
+  B.VoteStatus=("Multi Vote: %s (%d)"):format(option.Name,total);B.Status=B.VoteStatus
+  if not B.MultiVote or not voteStillOpen(option) or B.Round or not sameSlate() then break end
+  h.Health=0
+  local respawnDeadline=os.clock()+12
+  local respawned=false
+  repeat
+   task.wait(.15)
+   if not B.Alive or not B.AutoVote or not B.MultiVote or B.Round or not sameSlate() then return total end
+   local newHumanoid,_,newCharacter=character()
+   respawned=newHumanoid~=nil and newCharacter~=ch
+  until respawned or os.clock()>=respawnDeadline
+  if not respawned then B.VoteStatus="Reset not confirmed";break end
+ end
+ return total
+end
 task.spawn(function()
  local lastSlate=nil
  local attempts=0
@@ -1115,9 +1109,15 @@ task.spawn(function()
      if voteStillOpen(chosen) then
       attempts+=1;B.Serial+=1;halt();B.VoteBusy=true;B.VoteStatus="Voting for "..chosen.Name;B.Status=B.VoteStatus
       log("MAP_VOTE_TARGET",chosen.Name)
-      local ok,reached=pcall(walkVote,chosen)
+      local multi=B.MultiVote
+      local ok,reached=pcall(multi and repeatVote or walkVote,chosen)
       halt();B.VoteBusy=false
-      if ok and reached then
+      if multi then
+       voted=true
+       if ok then B.VoteStatus=("Multi Vote ended: %d confirmed"):format(reached or 0)
+       else B.VoteStatus="Multi Vote error";log("ERROR","Multi Vote: "..tostring(reached)) end
+       B.Status=B.VoteStatus
+      elseif ok and reached then
        voted=true;B.VoteStatus="Reached: "..chosen.Name;B.Status=B.VoteStatus;log("MAP_VOTE_PAD_REACHED",chosen.Name)
       else
        B.VoteStatus="Vote pad not reached";B.Status=B.VoteStatus
@@ -1221,7 +1221,7 @@ local function buildGUI()
    AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
   round(b,8);return b
  end
- local gui=new("ScreenGui",nil,{Name="DriftV232",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ local gui=new("ScreenGui",nil,{Name="DriftV233",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
  -- Prefer the executor's overlay layer; ordinary PlayerGui remains a fallback.
  local parent
  if type(gethui)=="function" then
@@ -1247,7 +1247,7 @@ local function buildGUI()
  emblem.TextXAlignment=Enum.TextXAlignment.Center
  local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
  logo.TextXAlignment=Enum.TextXAlignment.Center
- label(sidebar,"v2.3.2",20,405,125,22,12,theme.muted)
+ label(sidebar,"v2.3.3",20,405,125,22,12,theme.muted)
  local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
  local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
  title.Active=true;logo.Active=true;emblem.Active=true
@@ -1388,15 +1388,16 @@ local function buildGUI()
  local afkStatus=label(player,"Anti-AFK status: waiting for idle event",4,330,475,27,12,theme.muted)
  local voting=pages.Voting
  setting(voting,0,"Auto Map Vote","AutoVote",function(value) if not value and B.VoteBusy then halt() end end)
- label(voting,"Preferred maps (comma-separated)",4,51,475,24,13,theme.muted)
- local mapInput=new("TextBox",voting,{Position=UDim2.fromOffset(0,78),Size=UDim2.fromOffset(484,38),BackgroundColor3=theme.surface,BorderSizePixel=0,Text=B.PreferredMaps,PlaceholderText="Office 3, Train Station, House 2",PlaceholderColor3=theme.muted,TextColor3=theme.white,TextSize=13,Font=Enum.Font.GothamMedium,TextXAlignment=Enum.TextXAlignment.Left,ClearTextOnFocus=false})
+ setting(voting,49,"Multi Vote (reset and repeat)","MultiVote")
+ label(voting,"Preferred maps (comma-separated)",4,96,475,20,13,theme.muted)
+ local mapInput=new("TextBox",voting,{Position=UDim2.fromOffset(0,118),Size=UDim2.fromOffset(484,32),BackgroundColor3=theme.surface,BorderSizePixel=0,Text=B.PreferredMaps,PlaceholderText="Office 3, Train Station, House 2",PlaceholderColor3=theme.muted,TextColor3=theme.white,TextSize=13,Font=Enum.Font.GothamMedium,TextXAlignment=Enum.TextXAlignment.Left,ClearTextOnFocus=false})
  round(mapInput,8);stroke(mapInput);new("UIPadding",mapInput,{PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
  connect(mapInput.FocusLost,function() B.PreferredMaps=mapInput.Text:sub(1,250);mapInput.Text=B.PreferredMaps;saveSettings() end)
- local browseMaps=button(voting,"Browse known maps",0,122,484,35,theme.surface);stroke(browseMaps)
- label(voting,"Available maps",4,165,475,23,13,theme.muted)
+ local browseMaps=button(voting,"Browse known maps",0,155,484,30,theme.surface);stroke(browseMaps)
+ label(voting,"Available maps",4,188,475,20,13,theme.muted)
  local mapRows={}
- for i=1,3 do mapRows[i]=label(voting,"—",10,190+(i-1)*26,462,24,14,theme.white) end
- local voteStatus=label(voting,"Waiting for voting",4,272,475,25,12,theme.accent)
+ for i=1,3 do mapRows[i]=label(voting,"—",10,210+(i-1)*21,462,20,14,theme.white) end
+ local voteStatus=label(voting,"Waiting for voting",4,277,475,25,12,theme.accent)
  local mapPicker=new("Frame",voting,{Position=UDim2.fromOffset(0,0),Size=UDim2.fromScale(1,1),BackgroundColor3=theme.bg,BorderSizePixel=0,Visible=false,ZIndex=5})
  local pickerHeading=label(mapPicker,"Known maps",5,0,350,35,16,theme.white,Enum.Font.GothamBold)
  local backButton=button(mapPicker,"Back",388,0,96,34,theme.surface);stroke(backButton)
@@ -1595,13 +1596,13 @@ function B:Destroy()
  self.Alive=false;self.Enabled=false;self.Serial+=1;self.ScanSerial+=1;setManualNoclip(false);halt();restoreCharacterCollisions();restorePlayerOverrides()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V2.3.2 stopped");save();saveSettings()
+ log("SHUTDOWN","V2.3.3 stopped");save();saveSettings()
  clearRoleESP();clearGunESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V2.3.2 ready; starts OFF; steering priority Character+1")
-print("[Drift V2.3.2] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V2.3.2] Log:",fname)
+log("BOT_START","V2.3.3 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.3.3] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.3.3] Log:",fname)
