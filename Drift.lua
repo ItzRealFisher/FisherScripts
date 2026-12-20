@@ -1,4 +1,4 @@
--- Drift V2.4.3 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V2.4.4 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 local G = getgenv()
 -- The integrated noclip replaces the standalone FisherNoclipMini controller (credit @ItzOnlyFisher).
@@ -11,12 +11,13 @@ local RS=game:GetService("RunService")
 local WS=game:GetService("Workspace")
 local PF=game:GetService("PathfindingService")
 local UIS=game:GetService("UserInputService")
+local CAS=game:GetService("ContextActionService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
 local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyStallSeconds=1.35,FlyProgress=.55,FlyArrivalRadius=.65,FlyArrivalWait=.65,FlyAltitudeTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
-local B={Alive=true,Enabled=false,AutoVote=false,MultiVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
+local B={Alive=true,Enabled=false,AutoVote=false,MultiVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",PreviewKey="X",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V243_"..os.time()..".txt"
+local fname="Drift/Movement_V244_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 -- Per-account preferences. Collection always starts disabled.
 local HttpService=game:GetService("HttpService")
@@ -58,10 +59,17 @@ local function loadSettings()
  if type(data.FloatX)=="number" then B.FloatX=math.clamp(data.FloatX,0,1) end
  if type(data.FloatY)=="number" then B.FloatY=math.clamp(data.FloatY,0,1) end
  if B.NoclipKey==B.ToggleKey then B.NoclipKey=B.ToggleKey=="E" and "N" or "E" end
+ if type(data.PreviewKey)=="string" then
+  local valid,key=pcall(function() return Enum.KeyCode[data.PreviewKey] end)
+  if valid and key and key~=Enum.KeyCode.Unknown and key~=Enum.KeyCode.Escape and data.PreviewKey~=B.ToggleKey and data.PreviewKey~=B.NoclipKey and not ({W=true,A=true,S=true,D=true,Space=true,LeftControl=true,RightControl=true})[data.PreviewKey] then B.PreviewKey=data.PreviewKey end
+ end
+ if B.PreviewKey==B.ToggleKey or B.PreviewKey==B.NoclipKey then
+  for _,key in ipairs({"X","G","V"}) do if key~=B.ToggleKey and key~=B.NoclipKey then B.PreviewKey=key;break end end
+ end
 end
 local function saveSettings()
  if type(writefile)~="function" then return false end
- local data={MovementMode=B.MovementMode,FlySpeed=C.FlySpeed,ToggleKey=B.ToggleKey,NoclipKey=B.NoclipKey,WalkSpeed=B.WalkSpeed,JumpPower=B.JumpPower,PreferredMaps=B.PreferredMaps,KnownMaps=knownMapList(),FloatX=B.FloatX,FloatY=B.FloatY}
+ local data={MovementMode=B.MovementMode,FlySpeed=C.FlySpeed,ToggleKey=B.ToggleKey,NoclipKey=B.NoclipKey,PreviewKey=B.PreviewKey,WalkSpeed=B.WalkSpeed,JumpPower=B.JumpPower,PreferredMaps=B.PreferredMaps,KnownMaps=knownMapList(),FloatX=B.FloatX,FloatY=B.FloatY}
  for _,key in ipairs(settingsKeys) do data[key]=B[key] end
  return pcall(function() writefile(configPath,HttpService:JSONEncode(data)) end)
 end
@@ -71,7 +79,7 @@ local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.4.3]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.4.4]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -173,7 +181,7 @@ local function inRound(player)
 end
 local roundUIActive
 local function live(s)
- return B.Alive and B.Enabled and B.Serial==s and B.Round and B.Coins~=nil and not B.VoteBusy and not B.LoopTarget and os.clock()>=(B.ManualTeleportUntil or 0) and roundUIActive~=nil and roundUIActive()
+ return B.Alive and B.Enabled and B.Serial==s and B.Round and B.Coins~=nil and not B.VoteBusy and not B.LoopTarget and not B.Preview and os.clock()>=(B.ManualTeleportUntil or 0) and roundUIActive~=nil and roundUIActive()
 end
 -- Shared collision tracking prevents manual noclip and flight from restoring
 -- each other's saved collision states prematurely.
@@ -266,12 +274,12 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV243"
+local bindName="DriftSteerV244"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
  if h then
-  if B.Flight then h:Move(Vector3.zero,false)
+  if B.Flight or B.Preview then h:Move(Vector3.zero,false)
   elseif (B.Enabled or B.VoteBusy) and B.Moving and B.Desired.Magnitude>.01 then
    h:Move(B.Desired,false)
   elseif B.Moving then
@@ -283,7 +291,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV243Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV244Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath or B.LowPerformance then return end
@@ -377,6 +385,7 @@ end
 -- occurs. A leftover map model alone must never restart the farm.
 local function endRound(reason)
  if not B.Round and not B.Coins then return end
+ if B.CancelPreview then B.CancelPreview() end
  B.EndedHolder=B.Coins;B.EndedMap=B.Map;B.EndedLeftMap=false
  B.Round=false;B.Map=nil;B.Coins=nil;B.MissingAt=nil
  if B.ManualNoclip then setManualNoclip(false) end
@@ -932,7 +941,7 @@ end)
  task.spawn(function()
  while B.Alive do
   if B.VoteBusy then task.wait(.2)
-  elseif B.LoopTarget or os.clock()<(B.ManualTeleportUntil or 0) then task.wait(.1)
+  elseif B.LoopTarget or B.Preview or os.clock()<(B.ManualTeleportUntil or 0) then task.wait(.1)
   elseif not B.Enabled then task.wait(.4)
   elseif not roundUIActive() then halt();B.Status="Waiting for next round";task.wait(.3)
   else
@@ -1273,7 +1282,7 @@ task.spawn(function()
    if nearby and #options==3 then
     local slate=options[1].Name.."|"..options[2].Name.."|"..options[3].Name
     if slate~=lastSlate then lastSlate=slate;attempts=0;chosen=nil;voted=false end
-    if B.AutoVote and not voted and attempts<2 then
+    if B.AutoVote and not B.Preview and not voted and attempts<2 then
      chosen=chosen or chooseVote(options)
      if voteStillOpen(chosen) then
       attempts+=1;B.Serial+=1;halt();B.VoteBusy=true;B.VoteStatus="Voting for "..chosen.Name;B.Status=B.VoteStatus
@@ -1363,6 +1372,107 @@ task.spawn(function()
   task.wait(B.LowPerformance and .9 or .35)
  end
 end)
+-- Local position preview (not a replication exploit). The real character
+-- stays at its original location; a local ghost is moved until commit/cancel.
+local previewAction="DriftPreviewMove"
+local previewKeys={Enum.KeyCode.W,Enum.KeyCode.A,Enum.KeyCode.S,Enum.KeyCode.D,Enum.KeyCode.Space,Enum.KeyCode.LeftControl,Enum.KeyCode.RightControl}
+local function finishPreview(commit)
+ local state=B.Preview
+ if not state then return end
+ B.Preview=nil
+ CAS:UnbindAction(previewAction)
+ local h,r,ch=character()
+ local success=false
+ local destination=state.Root and state.Root.Parent and state.Root.Position
+ if commit and h and r and ch==state.Character and destination and (destination-state.Origin).Magnitude<=160 then
+  if not state.Region or (state.Region:IsDescendantOf(WS) and insideMap(state.Region,state.Root)) then
+   r.AssemblyLinearVelocity=Vector3.zero;r.AssemblyAngularVelocity=Vector3.zero
+   success=pcall(function() r.CFrame=CFrame.new(destination)*r.CFrame.Rotation end)
+  end
+ end
+ for part,old in pairs(state.Hidden) do if part.Parent then pcall(function() part.LocalTransparencyModifier=old end) end end
+ local camera=WS.CurrentCamera
+ if camera then
+  pcall(function()
+   local subject=state.CameraSubject and state.CameraSubject.Parent and state.CameraSubject or (P.Character and P.Character:FindFirstChildOfClass("Humanoid"))
+   if subject then camera.CameraSubject=subject end
+   camera.CameraType=state.CameraType
+  end)
+ end
+ if state.Ghost then state.Ghost:Destroy() end
+ B.ManualTeleportUntil=os.clock()+1;B.FlightExpectedY=nil;B.FlightRecoveryUntil=nil
+ B.Status=commit and (success and "Preview committed" or "Preview destination unavailable") or "Preview cancelled"
+ log("PREVIEW_END",B.Status)
+end
+B.CancelPreview=function() finishPreview(false) end
+local function startPreview()
+ if B.Preview or not B.Alive then return end
+ if B.VoteBusy or B.LoopTarget or B.SpectateTarget then B.Status="Stop voting/loop/spectate first";return end
+ local h,r,ch=character()
+ local camera=WS.CurrentCamera
+ if not h or not r or not camera then B.Status="Wait for your character";return end
+ B.Serial+=1;halt();clearVisual()
+ if B.ManualNoclip then setManualNoclip(false) end
+ local old=ch.Archivable
+ local ok,ghost=pcall(function() ch.Archivable=true;return ch:Clone() end)
+ ch.Archivable=old
+ if not ok or not ghost then B.Status="Unable to create local preview";return end
+ ghost.Name="DriftLocalPreview"
+ for _,obj in ipairs(ghost:GetDescendants()) do
+  if obj:IsA("LocalScript") or obj:IsA("Script") or obj:IsA("ModuleScript") or obj:IsA("Humanoid") or obj:IsA("Tool") then obj:Destroy()
+  elseif obj:IsA("BasePart") then obj.Anchored=true;obj.CanCollide=false;obj.CanTouch=false;obj.CanQuery=false end
+ end
+ local root=ghost:FindFirstChild("HumanoidRootPart")
+ if not root or not root:IsA("BasePart") then ghost:Destroy();B.Status="Preview root unavailable";return end
+ local region=B.Round and B.Map or nil
+ if not region then
+  local lobby=WS:FindFirstChild("Lobby")
+  if lobby and lobby:IsA("Model") and insideMap(lobby,r) then region=lobby end
+ end
+ local hidden={}
+ for _,part in ipairs(ch:GetDescendants()) do if part:IsA("BasePart") then hidden[part]=part.LocalTransparencyModifier;part.LocalTransparencyModifier=1 end end
+ ghost.Parent=WS
+ local state={Ghost=ghost,Root=root,Character=ch,Origin=r.Position,Region=region,Hidden=hidden,CameraSubject=camera.CameraSubject,CameraType=camera.CameraType,Keys={},Offset=ghost:GetPivot():ToObjectSpace(root.CFrame)}
+ B.Preview=state
+ camera.CameraType=Enum.CameraType.Custom;camera.CameraSubject=root
+ CAS:BindActionAtPriority(previewAction,function(_,inputState,input)
+  if B.Preview~=state then return Enum.ContextActionResult.Pass end
+  local key=input.KeyCode
+  if inputState==Enum.UserInputState.End or inputState==Enum.UserInputState.Cancel then state.Keys[key]=nil
+  elseif inputState==Enum.UserInputState.Begin and not UIS:GetFocusedTextBox() then state.Keys[key]=true end
+  return UIS:GetFocusedTextBox() and Enum.ContextActionResult.Pass or Enum.ContextActionResult.Sink
+ end,false,Enum.ContextActionPriority.High.Value+1,table.unpack(previewKeys))
+ B.Status="Preview: WASD / Space / Ctrl"
+ log("PREVIEW_START","Local ghost; real character unchanged")
+end
+local function togglePreview()
+ if B.Preview then finishPreview(true) else startPreview() end
+end
+table.insert(B.Connections,RS.RenderStepped:Connect(function(dt)
+ local state=B.Preview
+ if not state then return end
+ local h,r,ch=character()
+ if not B.Alive or not h or ch~=state.Character or not state.Root.Parent or (state.Region and not state.Region:IsDescendantOf(WS)) then finishPreview(false);return end
+ h:Move(Vector3.zero,false);h.Jump=false
+ local camera=WS.CurrentCamera
+ if not camera then return end
+ if UIS:GetFocusedTextBox() then table.clear(state.Keys);return end
+ local dir=Vector3.new(camera.CFrame.LookVector.X,0,camera.CFrame.LookVector.Z)
+ local side=Vector3.new(camera.CFrame.RightVector.X,0,camera.CFrame.RightVector.Z)
+ if dir.Magnitude>.01 then dir=dir.Unit else dir=Vector3.new(0,0,-1) end
+ if side.Magnitude>.01 then side=side.Unit else side=Vector3.new(1,0,0) end
+ local k=state.Keys
+ local delta=dir*((k[Enum.KeyCode.W] and 1 or 0)-(k[Enum.KeyCode.S] and 1 or 0))+side*((k[Enum.KeyCode.D] and 1 or 0)-(k[Enum.KeyCode.A] and 1 or 0))+Vector3.new(0,(k[Enum.KeyCode.Space] and 1 or 0)-((k[Enum.KeyCode.LeftControl] or k[Enum.KeyCode.RightControl]) and 1 or 0),0)
+ if delta.Magnitude>.01 then
+  local nextPos=state.Root.Position+delta.Unit*math.clamp(B.WalkSpeed,16,60)*math.min(dt,.1)
+  if (nextPos-state.Origin).Magnitude<=160 then
+   local previous=state.Ghost:GetPivot()
+   local facing=Vector3.new(dir.X,0,dir.Z)
+   state.Ghost:PivotTo(CFrame.lookAt(nextPos,nextPos+facing)*state.Offset:Inverse())
+   if state.Region and not insideMap(state.Region,state.Root) then state.Ghost:PivotTo(previous) end
+  end
+ end
+end))
 -- GUI | Drift 2.0 dashboard
 local function buildGUI()
  local theme={
@@ -1390,7 +1500,7 @@ local function buildGUI()
    AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
   round(b,8);return b
  end
- local gui=new("ScreenGui",nil,{Name="DriftV243",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ local gui=new("ScreenGui",nil,{Name="DriftV244",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
  -- Prefer the executor's overlay layer; ordinary PlayerGui remains a fallback.
  local parent
  if type(gethui)=="function" then
@@ -1416,7 +1526,7 @@ local function buildGUI()
  emblem.TextXAlignment=Enum.TextXAlignment.Center
  local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
  logo.TextXAlignment=Enum.TextXAlignment.Center
- label(sidebar,"v2.4.3",20,405,125,22,12,theme.muted)
+ label(sidebar,"v2.4.4",20,405,125,22,12,theme.muted)
  local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
  local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
  title.Active=true;logo.Active=true;emblem.Active=true
@@ -1510,7 +1620,7 @@ local function buildGUI()
   round(swatch,4)
   label(visual,role:sub(1,1):upper()..role:sub(2),x+23,y,202,28,14)
  end
- local capturingKey,capturingNoclip=false,false
+ local capturingKey,capturingNoclip,capturingPreview=false,false,false
  -- Target tab: persistent selection and a live list of other players.
  local targetPage=pages.Target
  local selectedPlayerId=nil
@@ -1585,6 +1695,7 @@ local function buildGUI()
   renderPlayerList(other.UserId)
  end)
  local function moveToTarget(other,looping)
+  if B.Preview then return false,"Close position preview first" end
   if not other or other==P then return false,"Choose a player first" end
   local targetCharacter=other.Character
   local targetRoot=targetCharacter and targetCharacter:FindFirstChild("HumanoidRootPart")
@@ -1609,6 +1720,7 @@ local function buildGUI()
   local _,message=moveToTarget(other,false);playerTpStatus.Text=message
  end)
  connect(loopButton.MouseButton1Click,function()
+  if B.Preview then playerTpStatus.Text="Close position preview first";return end
   if not selectedPlayerId then playerTpStatus.Text="Choose a player first";return end
   B.LoopTarget=not B.LoopTarget
   if B.LoopTarget then B.Serial+=1;halt();clearVisual()
@@ -1616,6 +1728,7 @@ local function buildGUI()
   refreshTargetButtons()
  end)
  connect(spectateButton.MouseButton1Click,function()
+  if B.Preview then playerTpStatus.Text="Close position preview first";return end
   if not selectedPlayerId then playerTpStatus.Text="Choose a player first";return end
   B.SpectateTarget=not B.SpectateTarget
   if B.SpectateTarget then
@@ -1648,7 +1761,7 @@ local function buildGUI()
   end
  end)
  updatePlayerSelection();renderPlayerList()
- local player=new("ScrollingFrame",pages.Player,{Size=UDim2.fromScale(1,1),CanvasSize=UDim2.fromOffset(0,370),ScrollBarThickness=4,BackgroundTransparency=1,BorderSizePixel=0,ScrollingDirection=Enum.ScrollingDirection.Y})
+ local player=new("ScrollingFrame",pages.Player,{Size=UDim2.fromScale(1,1),CanvasSize=UDim2.fromOffset(0,490),ScrollBarThickness=4,BackgroundTransparency=1,BorderSizePixel=0,ScrollingDirection=Enum.ScrollingDirection.Y})
  setting(player,0,"Anti-AFK","AntiAFK")
  setting(player,50,"Anti-Fling","AntiFling")
  local _,noclipLabel=switch(player,100,"Noclip",function() return B.ManualNoclip or B.Flight~=nil end,function(value)
@@ -1657,7 +1770,7 @@ local function buildGUI()
  end)
  local noclipKeyButton=button(player,"Noclip Key: "..B.NoclipKey,0,150,484,35,theme.surface);stroke(noclipKeyButton)
  connect(noclipKeyButton.MouseButton1Click,function()
-  capturingNoclip=not capturingNoclip;capturingKey=false
+  capturingNoclip=not capturingNoclip;capturingKey=false;capturingPreview=false
   noclipKeyButton.Text=capturingNoclip and "Press a key (Esc cancels)" or ("Noclip Key: "..B.NoclipKey)
  end)
  local playerSliderActive=nil
@@ -1695,6 +1808,14 @@ local function buildGUI()
  playerSlider(193,"Walk Speed","WalkSpeed","WalkOverride",8,80)
  playerSlider(260,"Jump Power","JumpPower","JumpOverride",0,150)
  local afkStatus=label(player,"Anti-AFK status: waiting for idle event",4,330,475,27,12,theme.muted)
+ switch(player,365,"Desync (local preview)",function() return B.Preview~=nil end,function() togglePreview() end)
+ local previewKeyButton=button(player,"Preview Key: "..B.PreviewKey,0,413,484,35,theme.surface);stroke(previewKeyButton)
+ connect(previewKeyButton.MouseButton1Click,function()
+  capturingPreview=not capturingPreview;capturingKey=false;capturingNoclip=false
+  previewKeyButton.Text=capturingPreview and "Press a key (Esc cancels)" or ("Preview Key: "..B.PreviewKey)
+ end)
+ local cancelPreviewButton=button(player,"Cancel Preview (no teleport)",0,453,484,32,theme.surface)
+ connect(cancelPreviewButton.MouseButton1Click,function() finishPreview(false) end)
  local voting=pages.Voting
  setting(voting,0,"Auto Map Vote","AutoVote",function(value)
   if not value then B.MultiVote=false;if B.VoteBusy then halt() end end
@@ -1789,7 +1910,7 @@ local function buildGUI()
  local keybindButton=button(settings,"Toggle Key: "..B.ToggleKey,0,238,484,39,theme.surface);stroke(keybindButton)
  capturingKey=false
  connect(keybindButton.MouseButton1Click,function()
-  capturingKey=not capturingKey;capturingNoclip=false
+  capturingKey=not capturingKey;capturingNoclip=false;capturingPreview=false
   keybindButton.Text=capturingKey and "Press a key (Esc cancels)" or ("Toggle Key: "..B.ToggleKey)
  end)
  connect(saveConfig.MouseButton1Click,function() fileStatus.Text=saveSettings() and "Settings saved." or "Settings storage unavailable.";log("MANUAL_CONFIG","Requested") end)
@@ -1811,7 +1932,7 @@ local function buildGUI()
  end
  local function showWindow(value)
   panel.Visible=value;floating.Visible=not value
-  if not value then capturingKey=false;capturingNoclip=false;keybindButton.Text="Toggle Key: "..B.ToggleKey;noclipKeyButton.Text="Noclip Key: "..B.NoclipKey;clampFloat() end
+  if not value then capturingKey=false;capturingNoclip=false;capturingPreview=false;keybindButton.Text="Toggle Key: "..B.ToggleKey;noclipKeyButton.Text="Noclip Key: "..B.NoclipKey;previewKeyButton.Text="Preview Key: "..B.PreviewKey;clampFloat() end
  end
  connect(minimize.MouseButton1Click,function() showWindow(false) end)
  local drag,start,origin=false,nil,nil
@@ -1852,20 +1973,22 @@ local function buildGUI()
   end
  end)
  connect(UIS.InputBegan,function(input,processed)
-  if (capturingKey or capturingNoclip) and input.UserInputType==Enum.UserInputType.Keyboard then
+  if (capturingKey or capturingNoclip or capturingPreview) and input.UserInputType==Enum.UserInputType.Keyboard then
    local key=input.KeyCode.Name
    if input.KeyCode~=Enum.KeyCode.Escape and input.KeyCode~=Enum.KeyCode.Unknown then
-    if capturingKey and key~=B.NoclipKey then B.ToggleKey=key;saveSettings();log("GUI_KEYBIND",key)
-    elseif capturingNoclip and key~=B.ToggleKey then B.NoclipKey=key;saveSettings();log("NOCLIP_KEYBIND",key) end
+    if capturingKey and key~=B.NoclipKey and key~=B.PreviewKey then B.ToggleKey=key;saveSettings();log("GUI_KEYBIND",key)
+    elseif capturingNoclip and key~=B.ToggleKey and key~=B.PreviewKey then B.NoclipKey=key;saveSettings();log("NOCLIP_KEYBIND",key)
+    elseif capturingPreview and key~=B.ToggleKey and key~=B.NoclipKey and not ({W=true,A=true,S=true,D=true,Space=true,LeftControl=true,RightControl=true})[key] then B.PreviewKey=key;saveSettings();log("PREVIEW_KEYBIND",key) end
    end
-   capturingKey=false;capturingNoclip=false
-   keybindButton.Text="Toggle Key: "..B.ToggleKey;noclipKeyButton.Text="Noclip Key: "..B.NoclipKey
+   capturingKey=false;capturingNoclip=false;capturingPreview=false
+   keybindButton.Text="Toggle Key: "..B.ToggleKey;noclipKeyButton.Text="Noclip Key: "..B.NoclipKey;previewKeyButton.Text="Preview Key: "..B.PreviewKey
    return
   end
   if processed or UIS:GetFocusedTextBox() or input.UserInputType~=Enum.UserInputType.Keyboard then return end
   local key=input.KeyCode.Name
   if key==B.ToggleKey then showWindow(not panel.Visible)
-  elseif key==B.NoclipKey then setManualNoclip(not B.ManualNoclip) end
+  elseif key==B.NoclipKey and not B.Preview then setManualNoclip(not B.ManualNoclip)
+  elseif key==B.PreviewKey then togglePreview() end
  end)
  local function refresh()
   local camera=WS.CurrentCamera
@@ -1881,6 +2004,7 @@ local function buildGUI()
   for _,refreshSlider in ipairs(playerSliderRefresh) do refreshSlider() end
   noclipLabel.Text=B.Flight and "Noclip (automatic flight)" or "Noclip"
   if not capturingNoclip then noclipKeyButton.Text="Noclip Key: "..B.NoclipKey end
+  if not capturingPreview then previewKeyButton.Text="Preview Key: "..B.PreviewKey end
   if not capturingKey then keybindButton.Text="Toggle Key: "..B.ToggleKey end
   local walk=B.MovementMode=="WALK"
   legit.BackgroundColor3=walk and theme.accent or theme.surface;legit.TextColor3=walk and theme.bg or theme.muted
@@ -1908,17 +2032,18 @@ buildGUI()
 function B:Destroy()
  if not self.Alive then return end
  self.Alive=false;self.Enabled=false;self.LoopTarget=false;self.SpectateTarget=false
+ if self.CancelPreview then pcall(self.CancelPreview) end
  if self.RestoreTargetCamera then pcall(self.RestoreTargetCamera) end
  self.Serial+=1;self.ScanSerial+=1;setManualNoclip(false);halt();restoreCharacterCollisions();restorePlayerOverrides()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V2.4.3 stopped");save();saveSettings()
+ log("SHUTDOWN","V2.4.4 stopped");save();saveSettings()
  clearRoleESP();clearGunESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V2.4.3 ready; starts OFF; steering priority Character+1")
-print("[Drift V2.4.3] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V2.4.3] Log:",fname)
+log("BOT_START","V2.4.4 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.4.4] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.4.4] Log:",fname)
