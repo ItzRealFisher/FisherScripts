@@ -1,6 +1,8 @@
--- Drift V2.1.0 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V2.2.0 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 local G = getgenv()
+-- The integrated noclip replaces the standalone FisherNoclipMini controller (credit @ItzOnlyFisher).
+if type(G.FisherNoclipMiniCleanup)=="function" then pcall(G.FisherNoclipMiniCleanup) end
 if G.DriftFarm and type(G.DriftFarm.Destroy)=="function" then pcall(function() G.DriftFarm:Destroy() end) end
 -- Compatibility with a session running the previous release.
 if G.FisherCandyFarm and type(G.FisherCandyFarm.Destroy)=="function" then pcall(function() G.FisherCandyFarm:Destroy() end) end
@@ -12,14 +14,14 @@ local UIS=game:GetService("UserInputService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
 local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyAltitudeTolerance=1.25,FlyFloorTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
-local B={Alive=true,Enabled=false,MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
+local B={Alive=true,Enabled=false,MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpHeight=7.2,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V210_"..os.time()..".txt"
+local fname="Drift/Movement_V220_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 -- Per-account preferences. Collection always starts disabled.
 local HttpService=game:GetService("HttpService")
 local configPath="Drift/Settings_"..tostring(P.UserId)..".json"
-local settingsKeys={"ShowPath","GunESP","AutoGrabGun","RoleESP","ShowNames","ShowHighlights","AvoidMurderer","EquipFull","LowPerformance","AntiAFK","AntiFling"}
+local settingsKeys={"ShowPath","GunESP","AutoGrabGun","RoleESP","ShowNames","ShowHighlights","AvoidMurderer","EquipFull","LowPerformance","AntiAFK","AntiFling","WalkOverride","JumpOverride"}
 local function loadSettings()
  if type(readfile)~="function" then return end
  local ok,data=pcall(function()
@@ -34,12 +36,19 @@ local function loadSettings()
   local valid,key=pcall(function() return Enum.KeyCode[data.ToggleKey] end)
   if valid and key and key~=Enum.KeyCode.Unknown and key~=Enum.KeyCode.Escape then B.ToggleKey=data.ToggleKey end
  end
+ if type(data.NoclipKey)=="string" then
+  local valid,key=pcall(function() return Enum.KeyCode[data.NoclipKey] end)
+  if valid and key and key~=Enum.KeyCode.Unknown and key~=Enum.KeyCode.Escape and data.NoclipKey~=B.ToggleKey then B.NoclipKey=data.NoclipKey end
+ end
+ if type(data.WalkSpeed)=="number" then B.WalkSpeed=math.clamp(data.WalkSpeed,8,80) end
+ if type(data.JumpHeight)=="number" then B.JumpHeight=math.clamp(data.JumpHeight,2,35) end
  if type(data.FloatX)=="number" then B.FloatX=math.clamp(data.FloatX,0,1) end
  if type(data.FloatY)=="number" then B.FloatY=math.clamp(data.FloatY,0,1) end
+ if B.NoclipKey==B.ToggleKey then B.NoclipKey=B.ToggleKey=="E" and "N" or "E" end
 end
 local function saveSettings()
  if type(writefile)~="function" then return false end
- local data={MovementMode=B.MovementMode,FlySpeed=C.FlySpeed,ToggleKey=B.ToggleKey,FloatX=B.FloatX,FloatY=B.FloatY}
+ local data={MovementMode=B.MovementMode,FlySpeed=C.FlySpeed,ToggleKey=B.ToggleKey,NoclipKey=B.NoclipKey,WalkSpeed=B.WalkSpeed,JumpHeight=B.JumpHeight,FloatX=B.FloatX,FloatY=B.FloatY}
  for _,key in ipairs(settingsKeys) do data[key]=B[key] end
  return pcall(function() writefile(configPath,HttpService:JSONEncode(data)) end)
 end
@@ -48,7 +57,7 @@ local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.1.0]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.2.0]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -82,6 +91,39 @@ local function character()
  local r=ch:FindFirstChild("HumanoidRootPart")
  if h and r and h.Health>0 then return h,r,ch end
 end
+-- Optional local humanoid property overrides, preserving original values.
+local movementOriginals
+local function restorePlayerOverrides()
+ local state=movementOriginals
+ movementOriginals=nil
+ if not state or not state.Humanoid.Parent then return end
+ local h=state.Humanoid
+ if state.Walk~=nil then pcall(function() h.WalkSpeed=state.Walk end) end
+ if state.Jump then pcall(function()
+  h.JumpHeight=state.Jump.Height;h.JumpPower=state.Jump.Power;h.UseJumpPower=state.Jump.UsePower
+ end) end
+end
+local function updatePlayerOverrides()
+ local h=character()
+ if movementOriginals and movementOriginals.Humanoid~=h then restorePlayerOverrides() end
+ if not h then return end
+ if not movementOriginals then movementOriginals={Humanoid=h} end
+ local state=movementOriginals
+ if B.WalkOverride then
+  if state.Walk==nil then state.Walk=h.WalkSpeed end
+  if h.WalkSpeed~=B.WalkSpeed then h.WalkSpeed=B.WalkSpeed end
+ elseif state.Walk~=nil then h.WalkSpeed=state.Walk;state.Walk=nil end
+ if B.JumpOverride then
+  if not state.Jump then state.Jump={Height=h.JumpHeight,Power=h.JumpPower,UsePower=h.UseJumpPower} end
+  h.UseJumpPower=false
+  if h.JumpHeight~=B.JumpHeight then h.JumpHeight=B.JumpHeight end
+ elseif state.Jump then
+  h.JumpHeight=state.Jump.Height;h.JumpPower=state.Jump.Power;h.UseJumpPower=state.Jump.UsePower;state.Jump=nil
+ end
+end
+task.spawn(function()
+ while B.Alive do updatePlayerOverrides();task.wait(.2) end
+end)
 -- Protective velocity limits affect only the local character, never health or damage.
 table.insert(B.Connections,RS.Heartbeat:Connect(function()
  if not B.Alive or not B.AntiFling then return end
@@ -116,29 +158,53 @@ local function inRound(player)
  return role~="dead" and role~="lobby" and role~="spectator"
 end
 local function live(s) return B.Alive and B.Enabled and B.Serial==s and inRound(P) end
-local function restoreFlight()
- local flight=B.Flight
- if not flight then return end
- B.Flight=nil
- for part,original in pairs(flight.Collisions) do
+-- Shared collision tracking prevents manual noclip and flight from restoring
+-- each other's saved collision states prematurely.
+local collisionState
+local function restoreCharacterCollisions()
+ local state=collisionState;collisionState=nil
+ if not state then return end
+ if state.Added then state.Added:Disconnect() end
+ for part,original in pairs(state.Parts) do
   if part.Parent then pcall(function() part.CanCollide=original end) end
  end
- if flight.Root and flight.Root.Parent then pcall(function() flight.Root.AssemblyLinearVelocity=Vector3.zero end) end
 end
-local function applyFlightCollisions(flight)
- if not flight or flight.Character~=P.Character then return end
- if not flight.Scanned then
-  flight.Scanned=true
-  for _,part in ipairs(flight.Character:GetDescendants()) do
-   if part:IsA("BasePart") then flight.Collisions[part]=part.CanCollide end
+local function applyCharacterNoclip(ch)
+ if not ch then return end
+ if collisionState and collisionState.Character~=ch then restoreCharacterCollisions() end
+ if not collisionState then
+  local state={Character=ch,Parts={}}
+  collisionState=state
+  local function track(part)
+   if part:IsA("BasePart") and state.Parts[part]==nil then state.Parts[part]=part.CanCollide;part.CanCollide=false end
   end
+  for _,part in ipairs(ch:GetDescendants()) do track(part) end
+  state.Added=ch.DescendantAdded:Connect(track)
  end
- for part in pairs(flight.Collisions) do
+ for part in pairs(collisionState.Parts) do
   if part.Parent and part.CanCollide then part.CanCollide=false end
  end
 end
+local function setManualNoclip(value)
+ B.ManualNoclip=value
+ if value then applyCharacterNoclip(P.Character) elseif not B.Flight then restoreCharacterCollisions() end
+ log("MANUAL_NOCLIP",value and "ON" or "OFF")
+end
+local function restoreFlight()
+ local flight=B.Flight;B.Flight=nil
+ if not B.ManualNoclip then restoreCharacterCollisions() end
+ if flight and flight.Root and flight.Root.Parent then pcall(function() flight.Root.AssemblyLinearVelocity=Vector3.zero end) end
+end
+local function applyFlightCollisions(flight)
+ if flight and flight.Character==P.Character then applyCharacterNoclip(flight.Character) end
+end
 table.insert(B.Connections,RS.Stepped:Connect(function()
- if B.Alive and B.Flight then applyFlightCollisions(B.Flight) end
+ if not B.Alive then return end
+ if B.Flight or B.ManualNoclip then applyCharacterNoclip(P.Character)
+ elseif collisionState then restoreCharacterCollisions() end
+end))
+table.insert(B.Connections,P.CharacterAdded:Connect(function()
+ setManualNoclip(false);restoreFlight();restoreCharacterCollisions();restorePlayerOverrides()
 end))
 local function halt()
  restoreFlight()
@@ -148,7 +214,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV210"
+local bindName="DriftSteerV220"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -164,7 +230,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV210Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV220Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath or B.LowPerformance then return end
@@ -732,7 +798,7 @@ end
      lastBag=os.clock();local full,count,info=bag();B.BagInfo=info
      if count~=nil then B.Count=count end
      if B.Round and full and not B.Full then
-      B.Full=true;B.FullCount=count;mode("SURVIVAL","Bag full "..info);B.Status="Survival";log("BAG_FULL",info);save()
+      B.Full=true;B.FullCount=count;mode("SURVIVAL","Bag full "..info);B.Status="Survival";if B.ManualNoclip then setManualNoclip(false) end;log("BAG_FULL",info);save()
      elseif B.Round and B.Full and not full and count~=nil and (count==0 or (B.FullCount~=nil and count<B.FullCount)) then
       lowSamples+=1
       if lowSamples>=4 then resetRound("Bag counter reset");lowSamples=0 end
@@ -990,7 +1056,7 @@ local function buildGUI()
    AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
   round(b,8);return b
  end
- local gui=new("ScreenGui",nil,{Name="DriftV210",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ local gui=new("ScreenGui",nil,{Name="DriftV220",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
  -- Prefer the executor's overlay layer; ordinary PlayerGui remains a fallback.
  local parent
  if type(gethui)=="function" then
@@ -1016,7 +1082,7 @@ local function buildGUI()
  emblem.TextXAlignment=Enum.TextXAlignment.Center
  local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
  logo.TextXAlignment=Enum.TextXAlignment.Center
- label(sidebar,"v2.1.0",20,405,125,22,12,theme.muted)
+ label(sidebar,"v2.2.0",20,405,125,22,12,theme.muted)
  local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
  local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
  title.Active=true;logo.Active=true;emblem.Active=true
@@ -1110,10 +1176,51 @@ local function buildGUI()
   round(swatch,4)
   label(visual,role:sub(1,1):upper()..role:sub(2),x+23,y,202,28,14)
  end
- local player=pages.Player
+ local capturingKey,capturingNoclip=false,false
+ local player=new("ScrollingFrame",pages.Player,{Size=UDim2.fromScale(1,1),CanvasSize=UDim2.fromOffset(0,370),ScrollBarThickness=4,BackgroundTransparency=1,BorderSizePixel=0,ScrollingDirection=Enum.ScrollingDirection.Y})
  setting(player,0,"Anti-AFK","AntiAFK")
  setting(player,50,"Anti-Fling","AntiFling")
- local afkStatus=label(player,"Anti-AFK status: waiting for idle event",4,112,475,27,12,theme.muted)
+ switch(player,100,"Noclip",function() return B.ManualNoclip end,setManualNoclip)
+ local noclipKeyButton=button(player,"Noclip Key: "..B.NoclipKey,0,150,484,35,theme.surface);stroke(noclipKeyButton)
+ connect(noclipKeyButton.MouseButton1Click,function()
+  capturingNoclip=not capturingNoclip;capturingKey=false
+  noclipKeyButton.Text=capturingNoclip and "Press a key (Esc cancels)" or ("Noclip Key: "..B.NoclipKey)
+ end)
+ local playerSliderActive=nil
+ local playerSliderRefresh={}
+ local function playerSlider(y,name,field,flag,minValue,maxValue)
+  local row=new("Frame",player,{Position=UDim2.fromOffset(0,y),Size=UDim2.fromOffset(484,62),BackgroundColor3=theme.surface,BorderSizePixel=0})
+  round(row,8);stroke(row)
+  label(row,name,13,4,264,24,14)
+  local valueText=label(row,"",281,4,90,24,13,theme.accent);valueText.TextXAlignment=Enum.TextXAlignment.Right
+  local enabled=button(row,"OFF",385,5,86,23,theme.off);enabled.TextSize=11
+  local bar=button(row,"",13,36,458,14,theme.off)
+  local filled=new("Frame",bar,{Size=UDim2.fromScale(.3,1),BackgroundColor3=theme.accent,BorderSizePixel=0});round(filled,7)
+  local knob=new("Frame",bar,{Size=UDim2.fromOffset(18,18),AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.3,.5),BackgroundColor3=theme.white,BorderSizePixel=0});round(knob,10)
+  local function refreshSlider()
+   local ratio=math.clamp((B[field]-minValue)/(maxValue-minValue),0,1)
+   filled.Size=UDim2.fromScale(ratio,1);knob.Position=UDim2.fromScale(ratio,.5)
+   valueText.Text=("%.1f"):format(B[field])
+   enabled.Text=B[flag] and "ON" or "OFF"
+   enabled.BackgroundColor3=B[flag] and theme.accentDark or theme.off
+   enabled.TextColor3=B[flag] and theme.accent or theme.white
+  end
+  local function updateSlider(x)
+   local ratio=math.clamp((x-bar.AbsolutePosition.X)/math.max(1,bar.AbsoluteSize.X),0,1)
+   B[field]=math.floor((minValue+ratio*(maxValue-minValue))*10+.5)/10
+   refreshSlider();updatePlayerOverrides()
+  end
+  connect(bar.InputBegan,function(input)
+   if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+    playerSliderActive=updateSlider;updateSlider(input.Position.X)
+   end
+  end)
+  connect(enabled.MouseButton1Click,function() B[flag]=not B[flag];updatePlayerOverrides();refreshSlider();saveSettings() end)
+  table.insert(playerSliderRefresh,refreshSlider);refreshSlider()
+ end
+ playerSlider(193,"Walk Speed (studs/s)","WalkSpeed","WalkOverride",8,80)
+ playerSlider(260,"Jump Height (studs)","JumpHeight","JumpOverride",2,35)
+ local afkStatus=label(player,"Anti-AFK status: waiting for idle event",4,330,475,27,12,theme.muted)
  local settings=pages.Settings
  local speedRow=new("Frame",settings,{Size=UDim2.fromOffset(484,68),BackgroundColor3=theme.surface,BorderSizePixel=0})
  round(speedRow,8);stroke(speedRow)
@@ -1146,9 +1253,9 @@ local function buildGUI()
  local saveLog=button(settings,"Save Log",248,156,236,39,theme.surface);stroke(saveLog)
  local fileStatus=label(settings,"Preferences are saved per Roblox account.",4,200,475,24,12,theme.muted)
  local keybindButton=button(settings,"Toggle Key: "..B.ToggleKey,0,238,484,39,theme.surface);stroke(keybindButton)
- local capturingKey=false
+ capturingKey=false
  connect(keybindButton.MouseButton1Click,function()
-  capturingKey=not capturingKey
+  capturingKey=not capturingKey;capturingNoclip=false
   keybindButton.Text=capturingKey and "Press a key (Esc cancels)" or ("Toggle Key: "..B.ToggleKey)
  end)
  connect(saveConfig.MouseButton1Click,function() fileStatus.Text=saveSettings() and "Settings saved." or "Settings storage unavailable.";log("MANUAL_CONFIG","Requested") end)
@@ -1170,7 +1277,7 @@ local function buildGUI()
  end
  local function showWindow(value)
   panel.Visible=value;floating.Visible=not value
-  if not value then capturingKey=false;keybindButton.Text="Toggle Key: "..B.ToggleKey;clampFloat() end
+  if not value then capturingKey=false;capturingNoclip=false;keybindButton.Text="Toggle Key: "..B.ToggleKey;noclipKeyButton.Text="Noclip Key: "..B.NoclipKey;clampFloat() end
  end
  connect(minimize.MouseButton1Click,function() showWindow(false) end)
  local drag,start,origin=false,nil,nil
@@ -1193,6 +1300,7 @@ local function buildGUI()
     local w,h=screenDimensions()
     B.FloatX=floatOrigin.X+d.X/w;B.FloatY=floatOrigin.Y+d.Y/h;clampFloat()
    end
+  elseif playerSliderActive then playerSliderActive(input.Position.X)
   elseif sliding then setSpeed(input.Position.X)
   elseif drag then
    local d=input.Position-start;panel.Position=UDim2.new(origin.X.Scale,origin.X.Offset+d.X,origin.Y.Scale,origin.Y.Offset+d.Y)
@@ -1206,16 +1314,24 @@ local function buildGUI()
     if floatMoved then saveSettings() else showWindow(true) end
    end
    if sliding then sliding=false;saveSettings();log("FLIGHT_SPEED",C.FlySpeed) end
+   if playerSliderActive then playerSliderActive=nil;saveSettings() end
   end
  end)
  connect(UIS.InputBegan,function(input,processed)
-  if capturingKey and input.UserInputType==Enum.UserInputType.Keyboard then
+  if (capturingKey or capturingNoclip) and input.UserInputType==Enum.UserInputType.Keyboard then
+   local key=input.KeyCode.Name
    if input.KeyCode~=Enum.KeyCode.Escape and input.KeyCode~=Enum.KeyCode.Unknown then
-    B.ToggleKey=input.KeyCode.Name;saveSettings();log("GUI_KEYBIND",B.ToggleKey)
+    if capturingKey and key~=B.NoclipKey then B.ToggleKey=key;saveSettings();log("GUI_KEYBIND",key)
+    elseif capturingNoclip and key~=B.ToggleKey then B.NoclipKey=key;saveSettings();log("NOCLIP_KEYBIND",key) end
    end
-   capturingKey=false;keybindButton.Text="Toggle Key: "..B.ToggleKey;return
+   capturingKey=false;capturingNoclip=false
+   keybindButton.Text="Toggle Key: "..B.ToggleKey;noclipKeyButton.Text="Noclip Key: "..B.NoclipKey
+   return
   end
-  if not processed and input.KeyCode.Name==B.ToggleKey and not UIS:GetFocusedTextBox() then showWindow(not panel.Visible) end
+  if processed or UIS:GetFocusedTextBox() or input.UserInputType~=Enum.UserInputType.Keyboard then return end
+  local key=input.KeyCode.Name
+  if key==B.ToggleKey then showWindow(not panel.Visible)
+  elseif key==B.NoclipKey then setManualNoclip(not B.ManualNoclip) end
  end)
  local function refresh()
   local camera=WS.CurrentCamera
@@ -1228,6 +1344,9 @@ local function buildGUI()
    nav.TextColor3=activeTab==name and theme.accent or theme.muted
   end
   for _,entry in ipairs(switches) do refreshSwitch(entry,entry.Get()) end
+  for _,refreshSlider in ipairs(playerSliderRefresh) do refreshSlider() end
+  if not capturingNoclip then noclipKeyButton.Text="Noclip Key: "..B.NoclipKey end
+  if not capturingKey then keybindButton.Text="Toggle Key: "..B.ToggleKey end
   local walk=B.MovementMode=="WALK"
   legit.BackgroundColor3=walk and theme.accent or theme.surface;legit.TextColor3=walk and theme.bg or theme.muted
   flight.BackgroundColor3=not walk and theme.accent or theme.surface;flight.TextColor3=not walk and theme.bg or theme.muted
@@ -1249,16 +1368,16 @@ end
 buildGUI()
 function B:Destroy()
  if not self.Alive then return end
- self.Alive=false;self.Enabled=false;self.Serial+=1;self.ScanSerial+=1;halt()
+ self.Alive=false;self.Enabled=false;self.Serial+=1;self.ScanSerial+=1;setManualNoclip(false);halt();restoreCharacterCollisions();restorePlayerOverrides()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V2.1.0 stopped");save();saveSettings()
+ log("SHUTDOWN","V2.2.0 stopped");save();saveSettings()
  clearRoleESP();clearGunESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V2.1.0 ready; starts OFF; steering priority Character+1")
-print("[Drift V2.1.0] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V2.1.0] Log:",fname)
+log("BOT_START","V2.2.0 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.2.0] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.2.0] Log:",fname)
