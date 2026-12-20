@@ -1,4 +1,4 @@
--- Drift V1.2.2 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V1.2.3 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 local G = getgenv()
 if G.DriftFarm and type(G.DriftFarm.Destroy)=="function" then pcall(function() G.DriftFarm:Destroy() end) end
@@ -11,16 +11,16 @@ local PF=game:GetService("PathfindingService")
 local UIS=game:GetService("UserInputService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
-local C={FlySpeed=36,FlyTimeout=15,FlyAltitudeTolerance=1.0,FlyFloorTolerance=1.0,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,MapGrace=2.5}
+local C={FlySpeed=36,FlyTimeout=15,FlyAltitudeTolerance=1.25,FlyFloorTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,MapGrace=2.5}
 local B={Alive=true,Enabled=false,MovementMode="WALK",Flight=nil,ShowPath=true,AntiAFK=true,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V122_"..os.time()..".txt"
+local fname="Drift/Movement_V123_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V1.2.2]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V1.2.3]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -89,7 +89,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV122"
+local bindName="DriftSteerV123"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -105,7 +105,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV122Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV123Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath then return end
@@ -175,7 +175,7 @@ local function findMap(root)
  return chosen,holder
 end
 local function resetRound(reason)
- B.Serial+=1;halt();B.Full=false;B.FullCount=nil;B.Count=nil;B.FlightStartY=nil;B.PriorityCoin=nil;B.LastSwitch=0;B.BadCoins={};B.BadPoints={};B.Points={};B.Scanned=nil;B.ScanSerial+=1;B.Scanning=false;clearVisual();B.Stats.Resets+=1
+ B.Serial+=1;halt();B.Full=false;B.FullCount=nil;B.Count=nil;B.FlightExpectedY=nil;B.PriorityCoin=nil;B.LastSwitch=0;B.BadCoins={};B.BadPoints={};B.Points={};B.Scanned=nil;B.ScanSerial+=1;B.Scanning=false;clearVisual();B.Stats.Resets+=1
  B.Mode=B.Enabled and "COLLECT" or "IDLE";B.Status="New round";log("ROUND_RESET",reason)
 end
 local function lineClear(a,b,holder)
@@ -285,33 +285,73 @@ local function mapFloor(position)
  local hit=WS:Raycast(position+Vector3.new(0,.25,0),Vector3.new(0,-9,0),params)
  return hit and hit.Normal.Y>.55 and hit.Position.Y or nil
 end
+local function planFlight(root,goal,originFloor,targetFloor,clearance,s)
+ local start=root.Position
+ -- Direct flight is allowed on a supported floor only. Check for gaps in the map.
+ if math.abs(originFloor-targetFloor)<=C.FlyFloorTolerance then
+  local steps=math.max(1,math.ceil((goal-start).Magnitude/4))
+  local inside=true
+  for i=0,steps do
+   local p=start:Lerp(goal,i/steps)
+   local floor=mapFloor(p)
+   if not floor or math.abs(floor-originFloor)>C.FlyFloorTolerance then inside=false;break end
+  end
+  if inside then return direct(start,goal) end
+ end
+ -- For level changes, use the map's navigable stair/landing route, but fly along it.
+ local path=route(start,goal,s)
+ if not path then return nil end
+ local minY=math.min(start.Y,goal.Y)-C.FlyRouteMargin
+ local maxY=math.max(start.Y,goal.Y)+C.FlyRouteMargin
+ local result={{Position=start,Action=Enum.PathWaypointAction.Walk}}
+ for i=2,#path-1 do
+  local p=path[i].Position
+  local floor=mapFloor(p+Vector3.new(0,.8,0))
+  if not floor then return nil end
+  local adjusted=Vector3.new(p.X,floor+clearance,p.Z)
+  if adjusted.Y<minY or adjusted.Y>maxY then return nil end
+  table.insert(result,{Position=adjusted,Action=Enum.PathWaypointAction.Walk})
+ end
+ table.insert(result,{Position=goal,Action=Enum.PathWaypointAction.Walk})
+ return result
+end
 local function selectCoin(root,holder,s)
  if B.MovementMode=="FLY" then
-  local fixedY=B.FlightStartY or root.Position.Y
-  if math.abs(root.Position.Y-fixedY)>C.FlyAltitudeTolerance then
-   pauseFlight(("Between targets: expectedY=%.2f actualY=%.2f"):format(fixedY,root.Position.Y))
+  local expected=B.FlightExpectedY
+  if expected and math.abs(root.Position.Y-expected)>C.FlyAltitudeTolerance then
+   pauseFlight(("Between targets: expectedY=%.2f actualY=%.2f"):format(expected,root.Position.Y))
    return
   end
-  local floor=mapFloor(Vector3.new(root.Position.X,fixedY,root.Position.Z))
-  if not floor or fixedY-floor<1 or fixedY-floor>5.5 then return end
-  local closest,best,chosenGoal=nil,math.huge,nil
+  local floor=mapFloor(root.Position)
+  if not floor then return end
+  local clearance=root.Position.Y-floor
+  if clearance<1 or clearance>5.5 then return end
+  local candidates={}
   for _,coin in ipairs(holder:GetChildren()) do
    if coinOK(coin,holder) and os.clock()>=(B.BadCoins[coin] or 0) then
-    local goal=Vector3.new(coin.Position.X,fixedY,coin.Position.Z)
-    local d=(goal-root.Position).Magnitude
-    if d<C.MaxDistance and d<best then
-     local goalFloor=mapFloor(goal)
-     if goalFloor and math.abs(goalFloor-floor)<=C.FlyFloorTolerance and coin.Position.Y>=goalFloor-.5 and coin.Position.Y<=goalFloor+4 then
-      closest,best,chosenGoal=coin,d,goal
-     end
-    end
+    local d=(coin.Position-root.Position).Magnitude
+    if d<C.MaxDistance then table.insert(candidates,{coin=coin,d=d}) end
    end
   end
-  if closest then
-   B.FlightStartY=fixedY
-   return closest,direct(root.Position,chosenGoal),true
+  table.sort(candidates,function(a,b) return a.d<b.d end)
+  for i=1,math.min(#candidates,C.MaxAttempts) do
+   if not live(s) then return end
+   local coin=candidates[i].coin
+   if coinOK(coin,holder) then
+    local targetFloor=mapFloor(coin.Position+Vector3.new(0,.35,0))
+    if targetFloor and coin.Position.Y>=targetFloor-.5 and coin.Position.Y<=targetFloor+4 then
+     local goal=Vector3.new(coin.Position.X,targetFloor+clearance,coin.Position.Z)
+     local points=planFlight(root,goal,floor,targetFloor,clearance,s)
+     if points and live(s) and coinOK(coin,holder) then
+      B.FlightExpectedY=root.Position.Y
+      log("FLIGHT_PLAN",("startY=%.2f goalY=%.2f points=%d"):format(root.Position.Y,goal.Y,#points))
+      return coin,points,true
+     end
+    end
+    B.BadCoins[coin]=os.clock()+3
+   end
   end
-  return -- Never change floors automatically in flight mode.
+  return
  end
  local preferred=B.PriorityCoin
  B.PriorityCoin=nil
@@ -364,44 +404,52 @@ local function flyFollow(points,target,s,opt)
  local h,r,ch=character()
  if not h then return "NO_CHARACTER" end
  halt()
- local originY=B.FlightStartY or r.Position.Y
+ local expectedY=r.Position.Y
  local flight={Character=ch,Root=r,Collisions={}}
  B.Flight=flight
  applyFlightCollisions(flight)
  local started=os.clock()
  local arrivedAt=nil
+ local index=2
+ local finalGoal=points[#points].Position
+ local lowY=math.min(expectedY,finalGoal.Y)-C.FlyRouteMargin
+ local highY=math.max(expectedY,finalGoal.Y)+C.FlyRouteMargin
  draw(points,false)
  while live(s) and B.MovementMode=="FLY" and B.Mode=="COLLECT" do
   local dt=RS.Heartbeat:Wait()
   if not live(s) or B.MovementMode~="FLY" or B.Mode~="COLLECT" then break end
   local nh,nr,nc=character()
   if not nh or nc~=ch or nr~=r then halt();return "CHARACTER_CHANGED" end
-  if not coinOK(opt.Coin,opt.Holder) then halt();B.Stats.Lost+=1;return "COIN_DISAPPEARED" end
-  if os.clock()-started>C.FlyTimeout then halt();return "TIMEOUT" end
   local actualY=r.Position.Y
-  if math.abs(actualY-originY)>C.FlyAltitudeTolerance then
-   pauseFlight(("During flight: expectedY=%.2f actualY=%.2f"):format(originY,actualY))
+  if math.abs(actualY-expectedY)>C.FlyAltitudeTolerance or actualY<lowY-C.FlyAltitudeTolerance or actualY>highY+C.FlyAltitudeTolerance then
+   pauseFlight(("During flight: expectedY=%.2f actualY=%.2f"):format(expectedY,actualY))
    return "ALTITUDE_CHANGED"
   end
+  if not coinOK(opt.Coin,opt.Holder) then halt();B.Stats.Lost+=1;return "COIN_DISAPPEARED" end
+  if os.clock()-started>C.FlyTimeout then halt();return "TIMEOUT" end
   applyFlightCollisions(flight)
-  -- Keep one fixed altitude for the whole round; no climbing toward tokens.
-  local goal=Vector3.new(opt.Coin.Position.X,originY,opt.Coin.Position.Z)
-  local delta=flat(goal-r.Position)
+  local goal=points[index].Position
+  local delta=goal-r.Position
   local distance=delta.Magnitude
   r.AssemblyLinearVelocity=Vector3.zero
   r.AssemblyAngularVelocity=Vector3.zero
-  local stepVector=Vector3.zero
-  if distance>.15 then
+  if distance<=.25 then
+   if index<#points then
+    index+=1;arrivedAt=nil
+   else
+    arrivedAt=arrivedAt or os.clock()
+    if os.clock()-arrivedAt>.4 then halt();return "REACHED" end
+   end
+  else
    arrivedAt=nil
    local step=math.min(distance,C.FlySpeed*math.clamp(dt,0,.1),3.5)
-   stepVector=delta.Unit*step
-  else
-   arrivedAt=arrivedAt or os.clock()
-   if os.clock()-arrivedAt>.4 then halt();return "REACHED" end
+   local nextPosition=r.Position+delta.Unit*step
+   if nextPosition.Y<lowY or nextPosition.Y>highY then
+    pauseFlight(("Route exceeded altitude bounds: %.2f"):format(nextPosition.Y));return "HEIGHT_LIMIT"
+   end
+   expectedY=nextPosition.Y;B.FlightExpectedY=expectedY
+   r.CFrame=r.CFrame+delta.Unit*step
   end
-  -- Correct only tiny gravity drift; significant external changes pause collection.
-  local correction=math.clamp(originY-actualY,-.15,.15)
-  r.CFrame=r.CFrame+stepVector+Vector3.new(0,correction,0)
  end
  halt();return "CANCELLED"
 end
@@ -605,7 +653,7 @@ end)
       else halt();log("ERROR",result) end
       clearVisual()
      else
-      if B.Enabled then B.Status=B.MovementMode=="FLY" and "No same-floor tokens" or "Searching for snow tokens" end
+      if B.Enabled then B.Status=B.MovementMode=="FLY" and "No safe flight route" or "Searching for snow tokens" end
       task.wait(.6)
      end
     else task.wait(.3) end
@@ -616,13 +664,13 @@ end)
 end)
 task.spawn(function() while B.Alive do task.wait(15);save() end end)
 -- GUI
-local gui=Instance.new("ScreenGui");gui.Name="DriftV122";gui.ResetOnSpawn=false;gui.Parent=PG;B.Gui=gui
+local gui=Instance.new("ScreenGui");gui.Name="DriftV123";gui.ResetOnSpawn=false;gui.Parent=PG;B.Gui=gui
 local panel=Instance.new("Frame");panel.Size=UDim2.fromOffset(290,304);panel.Position=UDim2.new(.5,-145,.5,-152);panel.BackgroundColor3=Color3.fromRGB(23,27,39);panel.BorderSizePixel=0;panel.Active=true;panel.Parent=gui
 Instance.new("UICorner",panel).CornerRadius=UDim.new(0,10)
 local function label(t,y,size)
  local l=Instance.new("TextLabel");l.BackgroundTransparency=1;l.Size=UDim2.new(1,-20,0,24);l.Position=UDim2.fromOffset(10,y);l.Text=t;l.TextColor3=Color3.new(1,1,1);l.TextSize=size or 13;l.Font=Enum.Font.Gotham;l.Parent=panel;return l
 end
-local title=label("Drift V1.2.2",8,19);title.Font=Enum.Font.GothamBold
+local title=label("Drift V1.2.3",8,19);title.Font=Enum.Font.GothamBold
 local function button(t,y,color)
  local b=Instance.new("TextButton");b.Size=UDim2.new(1,-20,0,38);b.Position=UDim2.fromOffset(10,y);b.Text=t;b.TextColor3=Color3.new(1,1,1);b.TextSize=13;b.Font=Enum.Font.GothamBold;b.BackgroundColor3=color;b.Parent=panel;Instance.new("UICorner",b).CornerRadius=UDim.new(0,8);return b
 end
@@ -645,7 +693,7 @@ table.insert(B.Connections,UIS.InputChanged:Connect(function(input)
 end))
 table.insert(B.Connections,toggle.MouseButton1Click:Connect(function()
  B.Enabled=not B.Enabled
- B.FlightStartY=nil
+ B.FlightExpectedY=nil
  if B.Enabled then
   local full,count=bag();B.Count=count
   if B.Full and not full then B.Full=false;B.FullCount=nil end
@@ -654,7 +702,7 @@ table.insert(B.Connections,toggle.MouseButton1Click:Connect(function()
  log("TOGGLE",B.Enabled and "ON" or "OFF")
 end))
 table.insert(B.Connections,movementButton.MouseButton1Click:Connect(function()
- B.Serial+=1;halt();clearVisual();B.FlightStartY=nil;B.PriorityCoin=nil;B.BadCoins={};B.LastSwitch=0
+ B.Serial+=1;halt();clearVisual();B.FlightExpectedY=nil;B.PriorityCoin=nil;B.BadCoins={};B.LastSwitch=0
  B.MovementMode=B.MovementMode=="WALK" and "FLY" or "WALK"
  B.Status=B.Enabled and "Switching movement mode" or "Ready"
  log("MOVEMENT_MODE",B.MovementMode)
@@ -683,12 +731,12 @@ function B:Destroy()
  self.Alive=false;self.Enabled=false;self.Serial+=1;self.ScanSerial+=1;halt()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V1.2.2 stopped");save()
+ log("SHUTDOWN","V1.2.3 stopped");save()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V1.2.2 ready; starts OFF; steering priority Character+1")
-print("[Drift V1.2.2] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V1.2.2] Log:",fname)
+log("BOT_START","V1.2.3 ready; starts OFF; steering priority Character+1")
+print("[Drift V1.2.3] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V1.2.3] Log:",fname)
