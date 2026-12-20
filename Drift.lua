@@ -1,4 +1,4 @@
--- Drift V1.3.1 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V1.4.0 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 local G = getgenv()
 if G.DriftFarm and type(G.DriftFarm.Destroy)=="function" then pcall(function() G.DriftFarm:Destroy() end) end
@@ -14,13 +14,13 @@ local PG=P:WaitForChild("PlayerGui")
 local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyAltitudeTolerance=1.25,FlyFloorTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
 local B={Alive=true,Enabled=false,MovementMode="WALK",Flight=nil,ShowPath=true,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V131_"..os.time()..".txt"
+local fname="Drift/Movement_V140_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V1.3.1]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V1.4.0]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -77,7 +77,17 @@ table.insert(B.Connections,RS.Heartbeat:Connect(function()
 end))
 local function flat(v) return Vector3.new(v.X,0,v.Z) end
 local function dist(a,b) return flat(a-b).Magnitude end
-local function live(s) return B.Alive and B.Enabled and B.Serial==s end
+local function roleOf(player)
+ local role=player and player:GetAttribute("Role")
+ return type(role)=="string" and role:lower() or nil
+end
+local function inRound(player)
+ local alive=player and player:GetAttribute("Alive")
+ if type(alive)=="boolean" then return alive end
+ local role=roleOf(player)
+ return role~="dead" and role~="lobby" and role~="spectator"
+end
+local function live(s) return B.Alive and B.Enabled and B.Serial==s and inRound(P) end
 local function restoreFlight()
  local flight=B.Flight
  if not flight then return end
@@ -110,7 +120,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV131"
+local bindName="DriftSteerV140"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -126,7 +136,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV131Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV140Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath then return end
@@ -199,6 +209,17 @@ local function resetRound(reason)
  B.Serial+=1;halt();B.Full=false;B.FullCount=nil;B.Count=nil;B.KnownMurderer=nil;B.Danger=nil;B.LastDangerCheck=0;B.LastEquipTry=0;B.FlightExpectedY=nil;B.PriorityCoin=nil;B.LastSwitch=0;B.BadCoins={};B.BadPoints={};B.Points={};B.Scanned=nil;B.ScanSerial+=1;B.Scanning=false;clearVisual();B.Stats.Resets+=1
  B.Mode=B.Enabled and "COLLECT" or "IDLE";B.Status="New round";log("ROUND_RESET",reason)
 end
+table.insert(B.Connections,P:GetAttributeChangedSignal("Alive"):Connect(function()
+ if not inRound(P) then
+  B.Round=false;B.Map=nil;B.Coins=nil
+  resetRound("Alive=false")
+  B.Status="Waiting for next round"
+  log("ROLE_STATE","Alive=false")
+ elseif B.Enabled then
+  B.Status="Waiting for map"
+  log("ROLE_STATE","Alive=true role="..tostring(roleOf(P)))
+ end
+end))
 local function lineClear(a,b,holder)
  if math.abs(a.Y-b.Y)>3.5 then return false end
  local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude
@@ -284,18 +305,30 @@ local function weaponKind(tool)
  if n:find("gun",1,true) or n:find("revolver",1,true) or n:find("pistol",1,true) then return "Gun" end
 end
 local function danger(root)
+ if roleOf(P)=="murderer" then return nil end
  local known=B.KnownMurderer
+ if known and (not known.Parent or not inRound(known) or (roleOf(known)~=nil and roleOf(known)~="murderer")) then
+  B.KnownMurderer=nil;known=nil
+ end
  if not known and os.clock()-B.LastDangerCheck>=.35 then
   B.LastDangerCheck=os.clock()
+  -- Prefer the confirmed replicated role attribute, even if the knife is holstered.
   for _,other in ipairs(Players:GetPlayers()) do
-   if other~=P and other.Character then
-    for _,tool in ipairs(other.Character:GetChildren()) do
-     if weaponKind(tool)=="Knife" then
-      known=other;B.KnownMurderer=other;log("MURDERER_SEEN",other.Name);break
+   if other~=P and inRound(other) and roleOf(other)=="murderer" then
+    known=other;B.KnownMurderer=other;log("MURDERER_IDENTIFIED",other.Name.." (Role attribute)");break
+   end
+  end
+  if not known then
+   for _,other in ipairs(Players:GetPlayers()) do
+    if other~=P and inRound(other) and roleOf(other)==nil and other.Character then
+     for _,tool in ipairs(other.Character:GetChildren()) do
+      if weaponKind(tool)=="Knife" then
+       known=other;B.KnownMurderer=other;log("MURDERER_SEEN",other.Name.." (weapon fallback)");break
+      end
      end
     end
+    if known then break end
    end
-   if known then break end
   end
  end
  local ch=known and known.Character
@@ -320,10 +353,13 @@ local function stepSafe(root,position)
 end
 local function equipWhenFull()
  local h,_,ch=character()
- if not h then return nil end
+ if not h or not inRound(P) then return nil end
+ local role=roleOf(P)
+ local desired=role=="murderer" and "Knife" or ((role=="sheriff" or role=="hero") and "Gun" or nil)
+ if role and not desired then return nil end
  for _,obj in ipairs(ch:GetChildren()) do
   local kind=weaponKind(obj)
-  if kind then return kind end
+  if kind and (not desired or kind==desired) then return kind end
  end
  if os.clock()-(B.LastEquipTry or 0)<1 then return nil end
  B.LastEquipTry=os.clock()
@@ -331,7 +367,7 @@ local function equipWhenFull()
  if backpack then
   for _,obj in ipairs(backpack:GetChildren()) do
    local kind=weaponKind(obj)
-   if kind then
+   if kind and (not desired or kind==desired) then
     local ok,err=pcall(function() h:EquipTool(obj) end)
     if ok then log("FULL_EQUIP",kind);return obj.Parent==ch and kind or nil end
     log("ERROR","Equip "..tostring(err));return nil
@@ -644,7 +680,7 @@ end
  task.spawn(function()
  local lastHolder=nil;local lastBag=0;local lastMap=0;local lowSamples=0
  while B.Alive do
-  if B.Enabled then
+  if B.Enabled and inRound(P) then
    local _,root=character()
    if root then
     if os.clock()-lastMap>.7 then
@@ -653,7 +689,7 @@ end
      if holder then
       B.MissingAt=nil
       if not B.Round or lastHolder~=holder then
-       B.Round=true;lastHolder=holder;B.Map=map;B.Coins=holder;resetRound("Map entered "..map.Name)
+       B.Round=true;lastHolder=holder;B.Map=map;B.Coins=holder;lowSamples=0;resetRound("Map entered "..map.Name)
       else B.Map=map;B.Coins=holder end
       scanMap(root,holder)
      elseif B.Round then
@@ -682,6 +718,7 @@ end)
  task.spawn(function()
  while B.Alive do
   if not B.Enabled then task.wait(.4)
+  elseif not inRound(P) then halt();B.Status="Waiting for next round";task.wait(.6)
   else
    local _,root=character()
    if not root then B.Status="Waiting for character";task.wait(.6)
@@ -741,13 +778,13 @@ end)
 end)
 task.spawn(function() while B.Alive do task.wait(15);save() end end)
 -- GUI
-local gui=Instance.new("ScreenGui");gui.Name="DriftV131";gui.ResetOnSpawn=false;gui.Parent=PG;B.Gui=gui
+local gui=Instance.new("ScreenGui");gui.Name="DriftV140";gui.ResetOnSpawn=false;gui.Parent=PG;B.Gui=gui
 local panel=Instance.new("Frame");panel.Size=UDim2.fromOffset(290,348);panel.Position=UDim2.new(.5,-145,.5,-174);panel.BackgroundColor3=Color3.fromRGB(23,27,39);panel.BorderSizePixel=0;panel.Active=true;panel.Parent=gui
 Instance.new("UICorner",panel).CornerRadius=UDim.new(0,10)
 local function label(t,y,size)
  local l=Instance.new("TextLabel");l.BackgroundTransparency=1;l.Size=UDim2.new(1,-20,0,24);l.Position=UDim2.fromOffset(10,y);l.Text=t;l.TextColor3=Color3.new(1,1,1);l.TextSize=size or 13;l.Font=Enum.Font.Gotham;l.Parent=panel;return l
 end
-local title=label("Drift V1.3.1",8,19);title.Font=Enum.Font.GothamBold
+local title=label("Drift V1.4.0",8,19);title.Font=Enum.Font.GothamBold
 local function button(t,y,color)
  local b=Instance.new("TextButton");b.Size=UDim2.new(1,-20,0,38);b.Position=UDim2.fromOffset(10,y);b.Text=t;b.TextColor3=Color3.new(1,1,1);b.TextSize=13;b.Font=Enum.Font.GothamBold;b.BackgroundColor3=color;b.Parent=panel;Instance.new("UICorner",b).CornerRadius=UDim.new(0,8);return b
 end
@@ -815,12 +852,12 @@ function B:Destroy()
  self.Alive=false;self.Enabled=false;self.Serial+=1;self.ScanSerial+=1;halt()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V1.3.1 stopped");save()
+ log("SHUTDOWN","V1.4.0 stopped");save()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V1.3.1 ready; starts OFF; steering priority Character+1")
-print("[Drift V1.3.1] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V1.3.1] Log:",fname)
+log("BOT_START","V1.4.0 ready; starts OFF; steering priority Character+1")
+print("[Drift V1.4.0] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V1.4.0] Log:",fname)
