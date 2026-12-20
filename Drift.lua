@@ -1,4 +1,4 @@
--- Drift V1.1.0 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V1.1.1 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 local G = getgenv()
 if G.DriftFarm and type(G.DriftFarm.Destroy)=="function" then pcall(function() G.DriftFarm:Destroy() end) end
@@ -14,13 +14,13 @@ local PG=P:WaitForChild("PlayerGui")
 local C={CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,MapGrace=2.5}
 local B={Alive=true,Enabled=false,ShowPath=true,AntiAFK=true,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V110_"..os.time()..".txt"
+local fname="Drift/Movement_V111_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V1.1.0]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V1.1.1]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -64,7 +64,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV110"
+local bindName="DriftSteerV111"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -80,7 +80,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV110Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV111Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath then return end
@@ -498,31 +498,23 @@ end)
 end)
 task.spawn(function() while B.Alive do task.wait(15);save() end end)
 -- GUI
-local gui=Instance.new("ScreenGui");gui.Name="DriftV110";gui.ResetOnSpawn=false;gui.Parent=PG;B.Gui=gui
-local panel=Instance.new("Frame");panel.Size=UDim2.fromOffset(340,465);panel.Position=UDim2.new(.5,-170,.5,-232);panel.BackgroundColor3=Color3.fromRGB(23,27,39);panel.BorderSizePixel=0;panel.Active=true;panel.Parent=gui
+local gui=Instance.new("ScreenGui");gui.Name="DriftV111";gui.ResetOnSpawn=false;gui.Parent=PG;B.Gui=gui
+local panel=Instance.new("Frame");panel.Size=UDim2.fromOffset(290,260);panel.Position=UDim2.new(.5,-145,.5,-130);panel.BackgroundColor3=Color3.fromRGB(23,27,39);panel.BorderSizePixel=0;panel.Active=true;panel.Parent=gui
 Instance.new("UICorner",panel).CornerRadius=UDim.new(0,10)
 local function label(t,y,size)
  local l=Instance.new("TextLabel");l.BackgroundTransparency=1;l.Size=UDim2.new(1,-20,0,24);l.Position=UDim2.fromOffset(10,y);l.Text=t;l.TextColor3=Color3.new(1,1,1);l.TextSize=size or 13;l.Font=Enum.Font.Gotham;l.Parent=panel;return l
 end
-local title=label("Drift V1.1.0",8,19);title.Font=Enum.Font.GothamBold
-label("DYNAMIC TOKEN DETECTION",36,11)
+local title=label("Drift V1.1.1",8,19);title.Font=Enum.Font.GothamBold
 local function button(t,y,color)
  local b=Instance.new("TextButton");b.Size=UDim2.new(1,-20,0,38);b.Position=UDim2.fromOffset(10,y);b.Text=t;b.TextColor3=Color3.new(1,1,1);b.TextSize=13;b.Font=Enum.Font.GothamBold;b.BackgroundColor3=color;b.Parent=panel;Instance.new("UICorner",b).CornerRadius=UDim.new(0,8);return b
 end
-local toggle=button("AUTO COLLECT: OFF",65,Color3.fromRGB(160,50,50))
-local show=button("SHOW PATH: ON",110,Color3.fromRGB(45,95,150))
-local afkButton=button("ANTI-AFK: ON",155,Color3.fromRGB(35,145,80))
-local status=label("Status: Ready",205)
-local current=label("Mode: IDLE",230)
-local bagText=label("Snow tokens: Unknown",255)
-local detector=label("Detector: Unknown",280,11)
-local mapText=label("Map: Unknown",305)
-local stats1=label("Routes: 0 | Reached: 0",330)
-local stats2=label("Rejected: 0 | Stuck: 0",355)
-local stats3=label("Survival trips: 0 | Round resets: 0",380)
-local saveButton=button("SAVE LOG",417,Color3.fromRGB(55,75,110))
+local toggle=button("AUTO COLLECT: OFF",43,Color3.fromRGB(160,50,50))
+local show=button("SHOW PATH: ON",87,Color3.fromRGB(45,95,150))
+local afkButton=button("ANTI-AFK: ON",131,Color3.fromRGB(35,145,80))
+local status=label("Ready",175,12)
+local saveButton=button("SAVE LOG",211,Color3.fromRGB(55,75,110))
 local drag=false;local start,origin
-local header=Instance.new("Frame");header.BackgroundTransparency=1;header.Size=UDim2.new(1,0,0,58);header.Parent=panel
+local header=Instance.new("Frame");header.BackgroundTransparency=1;header.Size=UDim2.new(1,0,0,40);header.Parent=panel
 local function dragStart(input)
  if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then drag=true;start=input.Position;origin=panel.Position end
 end
@@ -549,17 +541,11 @@ end))
 table.insert(B.Connections,saveButton.MouseButton1Click:Connect(function() log("MANUAL_SAVE","Requested");save() end))
 task.spawn(function()
  while B.Alive do
-  status.Text="Status: "..B.Status;current.Text="Mode: "..B.Mode
-  bagText.Text="Snow tokens: "..(B.Count~=nil and tostring(B.Count) or "Unknown")
-  detector.Text="Detector: "..B.BagInfo
-  mapText.Text="Map: "..(B.Map and B.Map.Name or "Unknown").." | Points: "..#B.Points
-  stats1.Text=("Routes: %d | Reached: %d"):format(B.Stats.Routes,B.Stats.Reached)
-  stats2.Text=("Rejected: %d | Stuck: %d | Repath: %d"):format(B.Stats.Rejected,B.Stats.Stuck,B.Stats.Repath)
-  stats3.Text=("Survival trips: %d | Round resets: %d"):format(B.Stats.Survival,B.Stats.Resets)
+  status.Text=B.Status
   toggle.Text=not B.Enabled and "AUTO COLLECT: OFF" or (B.Mode=="SURVIVAL" and "SURVIVAL MODE: ON" or "AUTO COLLECT: ON")
   toggle.BackgroundColor3=not B.Enabled and Color3.fromRGB(160,50,50) or (B.Mode=="SURVIVAL" and Color3.fromRGB(145,75,180) or Color3.fromRGB(35,145,80))
   show.Text=B.ShowPath and "SHOW PATH: ON" or "SHOW PATH: OFF"
-  afkButton.Text=not B.AntiAFK and "ANTI-AFK: OFF" or (B.AfkError and "ANTI-AFK: ERROR | CHECK LOG" or ("ANTI-AFK: ON | Pulses: "..B.AfkPulses))
+  afkButton.Text=not B.AntiAFK and "ANTI-AFK: OFF" or (B.AfkError and "ANTI-AFK: ERROR | CHECK LOG" or "ANTI-AFK: ON")
   afkButton.BackgroundColor3=not B.AntiAFK and Color3.fromRGB(160,50,50) or (B.AfkError and Color3.fromRGB(160,95,35) or Color3.fromRGB(35,145,80))
   task.wait(.4)
  end
@@ -569,12 +555,12 @@ function B:Destroy()
  self.Alive=false;self.Enabled=false;self.Serial+=1;self.ScanSerial+=1;halt()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V1.1.0 stopped");save()
+ log("SHUTDOWN","V1.1.1 stopped");save()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V1.1.0 ready; starts OFF; steering priority Character+1")
-print("[Drift V1.1.0] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V1.1.0] Log:",fname)
+log("BOT_START","V1.1.1 ready; starts OFF; steering priority Character+1")
+print("[Drift V1.1.1] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V1.1.1] Log:",fname)
