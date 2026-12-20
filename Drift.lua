@@ -1,4 +1,4 @@
--- Drift V1.4.0 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V1.5.0 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 local G = getgenv()
 if G.DriftFarm and type(G.DriftFarm.Destroy)=="function" then pcall(function() G.DriftFarm:Destroy() end) end
@@ -12,15 +12,15 @@ local UIS=game:GetService("UserInputService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
 local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyAltitudeTolerance=1.25,FlyFloorTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
-local B={Alive=true,Enabled=false,MovementMode="WALK",Flight=nil,ShowPath=true,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
+local B={Alive=true,Enabled=false,MovementMode="WALK",Flight=nil,ShowPath=true,RoleESP=false,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V140_"..os.time()..".txt"
+local fname="Drift/Movement_V150_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V1.4.0]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V1.5.0]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -120,7 +120,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV140"
+local bindName="DriftSteerV150"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -136,7 +136,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV140Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV150Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath then return end
@@ -777,14 +777,73 @@ end)
  end
 end)
 task.spawn(function() while B.Alive do task.wait(15);save() end end)
+-- Optional client-only role overlay. Independent of collection and path visuals.
+local roleColors={
+ murderer=Color3.fromRGB(255,75,75),
+ sheriff=Color3.fromRGB(85,155,255),
+ hero=Color3.fromRGB(255,205,65),
+ innocent=Color3.fromRGB(80,225,135)
+}
+local espItems={}
+local function removeESP(player)
+ local item=espItems[player]
+ if item then
+  item.Highlight:Destroy()
+  item.Label:Destroy()
+  espItems[player]=nil
+ end
+end
+local function clearRoleESP()
+ for player in pairs(espItems) do removeESP(player) end
+end
+local function updateRoleESP()
+ local seen={}
+ for _,player in ipairs(Players:GetPlayers()) do
+  local role=roleOf(player)
+  local color=role and roleColors[role]
+  local ch=player.Character
+  local head=ch and ch:FindFirstChild("Head")
+  local h=ch and ch:FindFirstChildOfClass("Humanoid")
+  if player~=P and color and inRound(player) and ch and head and h and h.Health>0 then
+   seen[player]=true
+   local item=espItems[player]
+   if item and item.Character~=ch then removeESP(player);item=nil end
+   if not item then
+    local highlight=Instance.new("Highlight")
+    highlight.Name="DriftRoleESP";highlight.Adornee=ch
+    highlight.DepthMode=Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.FillTransparency=.8;highlight.OutlineTransparency=.1;highlight.Parent=ch
+    local billboard=Instance.new("BillboardGui")
+    billboard.Name="DriftRoleLabel";billboard.Adornee=head;billboard.AlwaysOnTop=true
+    billboard.Size=UDim2.fromOffset(170,34);billboard.StudsOffsetWorldSpace=Vector3.new(0,1.9,0);billboard.MaxDistance=300;billboard.Parent=PG
+    local textLabel=Instance.new("TextLabel")
+    textLabel.Size=UDim2.fromScale(1,1);textLabel.BackgroundTransparency=1
+    textLabel.Font=Enum.Font.GothamBold;textLabel.TextSize=12;textLabel.TextStrokeTransparency=.25
+    textLabel.TextWrapped=true;textLabel.Parent=billboard
+    item={Character=ch,Highlight=highlight,Label=billboard,Text=textLabel}
+    espItems[player]=item
+   end
+   item.Highlight.FillColor=color;item.Highlight.OutlineColor=color
+   item.Text.TextColor3=color
+   item.Text.Text=player.Name.." | "..role:sub(1,1):upper()..role:sub(2)
+  end
+ end
+ for player in pairs(espItems) do if not seen[player] then removeESP(player) end end
+end
+task.spawn(function()
+ while B.Alive do
+  if B.RoleESP then updateRoleESP() end
+  task.wait(.35)
+ end
+end)
 -- GUI
-local gui=Instance.new("ScreenGui");gui.Name="DriftV140";gui.ResetOnSpawn=false;gui.Parent=PG;B.Gui=gui
-local panel=Instance.new("Frame");panel.Size=UDim2.fromOffset(290,348);panel.Position=UDim2.new(.5,-145,.5,-174);panel.BackgroundColor3=Color3.fromRGB(23,27,39);panel.BorderSizePixel=0;panel.Active=true;panel.Parent=gui
+local gui=Instance.new("ScreenGui");gui.Name="DriftV150";gui.ResetOnSpawn=false;gui.Parent=PG;B.Gui=gui
+local panel=Instance.new("Frame");panel.Size=UDim2.fromOffset(290,392);panel.Position=UDim2.new(.5,-145,.5,-196);panel.BackgroundColor3=Color3.fromRGB(23,27,39);panel.BorderSizePixel=0;panel.Active=true;panel.Parent=gui
 Instance.new("UICorner",panel).CornerRadius=UDim.new(0,10)
 local function label(t,y,size)
  local l=Instance.new("TextLabel");l.BackgroundTransparency=1;l.Size=UDim2.new(1,-20,0,24);l.Position=UDim2.fromOffset(10,y);l.Text=t;l.TextColor3=Color3.new(1,1,1);l.TextSize=size or 13;l.Font=Enum.Font.Gotham;l.Parent=panel;return l
 end
-local title=label("Drift V1.4.0",8,19);title.Font=Enum.Font.GothamBold
+local title=label("Drift V1.5.0",8,19);title.Font=Enum.Font.GothamBold
 local function button(t,y,color)
  local b=Instance.new("TextButton");b.Size=UDim2.new(1,-20,0,38);b.Position=UDim2.fromOffset(10,y);b.Text=t;b.TextColor3=Color3.new(1,1,1);b.TextSize=13;b.Font=Enum.Font.GothamBold;b.BackgroundColor3=color;b.Parent=panel;Instance.new("UICorner",b).CornerRadius=UDim.new(0,8);return b
 end
@@ -793,8 +852,9 @@ local movementButton=button("MODE: LEGIT",87,Color3.fromRGB(45,95,150))
 local show=button("SHOW PATH: ON",131,Color3.fromRGB(45,95,150))
 local afkButton=button("ANTI-AFK: ON",175,Color3.fromRGB(35,145,80))
 local flingButton=button("ANTI-FLING: ON",219,Color3.fromRGB(35,145,80))
-local status=label("Ready",263,12)
-local saveButton=button("SAVE LOG",299,Color3.fromRGB(55,75,110))
+local espButton=button("ROLE ESP: OFF",263,Color3.fromRGB(160,50,50))
+local status=label("Ready",307,12)
+local saveButton=button("SAVE LOG",343,Color3.fromRGB(55,75,110))
 local drag=false;local start,origin
 local header=Instance.new("Frame");header.BackgroundTransparency=1;header.Size=UDim2.new(1,0,0,40);header.Parent=panel
 local function dragStart(input)
@@ -831,6 +891,11 @@ table.insert(B.Connections,flingButton.MouseButton1Click:Connect(function()
  B.AntiFling=not B.AntiFling
  log("FLING_TOGGLE",B.AntiFling and "ON" or "OFF")
 end))
+table.insert(B.Connections,espButton.MouseButton1Click:Connect(function()
+ B.RoleESP=not B.RoleESP
+ if B.RoleESP then updateRoleESP() else clearRoleESP() end
+ log("ROLE_ESP_TOGGLE",B.RoleESP and "ON" or "OFF")
+end))
 table.insert(B.Connections,saveButton.MouseButton1Click:Connect(function() log("MANUAL_SAVE","Requested");save() end))
 task.spawn(function()
  while B.Alive do
@@ -844,6 +909,8 @@ task.spawn(function()
   afkButton.BackgroundColor3=not B.AntiAFK and Color3.fromRGB(160,50,50) or (B.AfkError and Color3.fromRGB(160,95,35) or Color3.fromRGB(35,145,80))
   flingButton.Text=B.AntiFling and "ANTI-FLING: ON" or "ANTI-FLING: OFF"
   flingButton.BackgroundColor3=B.AntiFling and Color3.fromRGB(35,145,80) or Color3.fromRGB(160,50,50)
+  espButton.Text=B.RoleESP and "ROLE ESP: ON" or "ROLE ESP: OFF"
+  espButton.BackgroundColor3=B.RoleESP and Color3.fromRGB(35,145,80) or Color3.fromRGB(160,50,50)
   task.wait(.4)
  end
 end)
@@ -852,12 +919,13 @@ function B:Destroy()
  self.Alive=false;self.Enabled=false;self.Serial+=1;self.ScanSerial+=1;halt()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V1.4.0 stopped");save()
+ log("SHUTDOWN","V1.5.0 stopped");save()
+ clearRoleESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V1.4.0 ready; starts OFF; steering priority Character+1")
-print("[Drift V1.4.0] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V1.4.0] Log:",fname)
+log("BOT_START","V1.5.0 ready; starts OFF; steering priority Character+1")
+print("[Drift V1.5.0] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V1.5.0] Log:",fname)
