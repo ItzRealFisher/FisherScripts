@@ -1,4 +1,4 @@
--- Drift V2.3.1 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V2.3.2 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 local G = getgenv()
 -- The integrated noclip replaces the standalone FisherNoclipMini controller (credit @ItzOnlyFisher).
@@ -13,10 +13,10 @@ local PF=game:GetService("PathfindingService")
 local UIS=game:GetService("UserInputService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
-local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyAltitudeTolerance=1.25,FlyFloorTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
+local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyAltitudeTolerance=1.25,FlyFloorTolerance=1.5,FlyRouteMargin=1.5,FlyDirectGap=16,FlyDirectCandidates=15,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
 local B={Alive=true,Enabled=false,AutoVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V231_"..os.time()..".txt"
+local fname="Drift/Movement_V232_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 -- Per-account preferences. Collection always starts disabled.
 local HttpService=game:GetService("HttpService")
@@ -69,7 +69,7 @@ local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.3.1]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.3.2]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -226,7 +226,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV231"
+local bindName="DriftSteerV232"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -242,7 +242,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV231Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV232Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath or B.LowPerformance then return end
@@ -513,19 +513,38 @@ local function mapFloor(position)
  local hit=WS:Raycast(position+Vector3.new(0,.25,0),Vector3.new(0,-9,0),params)
  return hit and hit.Normal.Y>.55 and hit.Position.Y or nil
 end
+local function directFlight(root,goal,originFloor,targetFloor)
+ if math.abs(originFloor-targetFloor)>C.FlyFloorTolerance then return nil end
+ local start=root.Position
+ -- Noclip should cross walls. Permit short interrupted floor samples, but reject
+ -- long unsupported stretches and destinations outside the map's horizontal bounds.
+ if not B.Map or not B.Map:IsA("Model") then return nil end
+ local ok,box,size=pcall(function() return B.Map:GetBoundingBox() end)
+ if not ok then return nil end
+ local function inBounds(p)
+  local localPoint=box:PointToObjectSpace(p)
+  return math.abs(localPoint.X)<=size.X/2+.5 and math.abs(localPoint.Z)<=size.Z/2+.5
+ end
+ if not inBounds(start) or not inBounds(goal) then return nil end
+ local length=(goal-start).Magnitude
+ local steps=math.max(1,math.ceil(length/4))
+ local gap=0;local supported=0;local stride=length/steps
+ for i=0,steps do
+  local p=start:Lerp(goal,i/steps)
+  if not inBounds(p) then return nil end
+  local floor=mapFloor(p)
+  if floor and math.abs(floor-originFloor)<=C.FlyFloorTolerance then
+   gap=0;supported+=1
+  else
+   gap+=stride
+   if gap>C.FlyDirectGap then return nil end
+  end
+ end
+ if supported/(steps+1)<.35 then return nil end
+ return direct(start,goal)
+end
 local function planFlight(root,goal,originFloor,targetFloor,clearance,s)
  local start=root.Position
- -- Direct flight is allowed on a supported floor only. Check for gaps in the map.
- if math.abs(originFloor-targetFloor)<=C.FlyFloorTolerance then
-  local steps=math.max(1,math.ceil((goal-start).Magnitude/4))
-  local inside=true
-  for i=0,steps do
-   local p=start:Lerp(goal,i/steps)
-   local floor=mapFloor(p)
-   if not floor or math.abs(floor-originFloor)>C.FlyFloorTolerance then inside=false;break end
-  end
-  if inside then return direct(start,goal) end
- end
  -- For level changes, use the map's navigable stair/landing route, but fly along it.
  local path=route(start,goal,s)
  if not path then return nil end
@@ -562,19 +581,34 @@ local function selectCoin(root,holder,s)
    end
   end
   table.sort(candidates,function(a,b) return a.d<b.d end)
-  for i=1,math.min(#candidates,C.MaxAttempts) do
+  local routed={}
+  -- Consider nearby same-floor shortcuts before spending time computing paths.
+  for i=1,math.min(#candidates,C.FlyDirectCandidates) do
    if not live(s) then return end
    local coin=candidates[i].coin
    if coinOK(coin,holder) then
     local targetFloor=mapFloor(coin.Position+Vector3.new(0,.35,0))
     if targetFloor and coin.Position.Y>=targetFloor-.5 and coin.Position.Y<=targetFloor+4 then
      local goal=Vector3.new(coin.Position.X,targetFloor+clearance,coin.Position.Z)
-     local points=planFlight(root,goal,floor,targetFloor,clearance,s)
+     local points=directFlight(root,goal,floor,targetFloor)
      if points and live(s) and coinOK(coin,holder) then
       B.FlightExpectedY=root.Position.Y
-      log("FLIGHT_PLAN",("startY=%.2f goalY=%.2f points=%d"):format(root.Position.Y,goal.Y,#points))
+      log("FLIGHT_PLAN",("DIRECT startY=%.2f goalY=%.2f"):format(root.Position.Y,goal.Y))
       return coin,points,true
      end
+     table.insert(routed,{coin=coin,goal=goal,floor=targetFloor})
+    end
+   end
+  end
+  for i=1,math.min(#routed,C.MaxAttempts) do
+   if not live(s) then return end
+   local entry=routed[i];local coin=entry.coin
+   if coinOK(coin,holder) then
+    local points=planFlight(root,entry.goal,floor,entry.floor,clearance,s)
+    if points and live(s) and coinOK(coin,holder) then
+     B.FlightExpectedY=root.Position.Y
+     log("FLIGHT_PLAN",("ROUTED startY=%.2f goalY=%.2f points=%d"):format(root.Position.Y,entry.goal.Y,#points))
+     return coin,points,true
     end
     B.BadCoins[coin]=os.clock()+3
    end
@@ -1187,7 +1221,7 @@ local function buildGUI()
    AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
   round(b,8);return b
  end
- local gui=new("ScreenGui",nil,{Name="DriftV231",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ local gui=new("ScreenGui",nil,{Name="DriftV232",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
  -- Prefer the executor's overlay layer; ordinary PlayerGui remains a fallback.
  local parent
  if type(gethui)=="function" then
@@ -1213,7 +1247,7 @@ local function buildGUI()
  emblem.TextXAlignment=Enum.TextXAlignment.Center
  local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
  logo.TextXAlignment=Enum.TextXAlignment.Center
- label(sidebar,"v2.3.1",20,405,125,22,12,theme.muted)
+ label(sidebar,"v2.3.2",20,405,125,22,12,theme.muted)
  local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
  local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
  title.Active=true;logo.Active=true;emblem.Active=true
@@ -1561,13 +1595,13 @@ function B:Destroy()
  self.Alive=false;self.Enabled=false;self.Serial+=1;self.ScanSerial+=1;setManualNoclip(false);halt();restoreCharacterCollisions();restorePlayerOverrides()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V2.3.1 stopped");save();saveSettings()
+ log("SHUTDOWN","V2.3.2 stopped");save();saveSettings()
  clearRoleESP();clearGunESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V2.3.1 ready; starts OFF; steering priority Character+1")
-print("[Drift V2.3.1] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V2.3.1] Log:",fname)
+log("BOT_START","V2.3.2 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.3.2] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.3.2] Log:",fname)
