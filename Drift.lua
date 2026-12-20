@@ -1,4 +1,4 @@
--- Drift V2.4.2 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V2.4.3 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 local G = getgenv()
 -- The integrated noclip replaces the standalone FisherNoclipMini controller (credit @ItzOnlyFisher).
@@ -16,7 +16,7 @@ local PG=P:WaitForChild("PlayerGui")
 local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyStallSeconds=1.35,FlyProgress=.55,FlyArrivalRadius=.65,FlyArrivalWait=.65,FlyAltitudeTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
 local B={Alive=true,Enabled=false,AutoVote=false,MultiVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V242_"..os.time()..".txt"
+local fname="Drift/Movement_V243_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 -- Per-account preferences. Collection always starts disabled.
 local HttpService=game:GetService("HttpService")
@@ -71,7 +71,7 @@ local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.4.2]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.4.3]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -173,7 +173,7 @@ local function inRound(player)
 end
 local roundUIActive
 local function live(s)
- return B.Alive and B.Enabled and B.Serial==s and B.Round and B.Coins~=nil and not B.VoteBusy and os.clock()>=(B.ManualTeleportUntil or 0) and roundUIActive~=nil and roundUIActive()
+ return B.Alive and B.Enabled and B.Serial==s and B.Round and B.Coins~=nil and not B.VoteBusy and not B.LoopTarget and os.clock()>=(B.ManualTeleportUntil or 0) and roundUIActive~=nil and roundUIActive()
 end
 -- Shared collision tracking prevents manual noclip and flight from restoring
 -- each other's saved collision states prematurely.
@@ -227,6 +227,13 @@ local function restoreFlight()
  local flight=B.Flight;B.Flight=nil;B.FlightExpectedY=nil
  if not B.ManualNoclip then restoreCharacterCollisions() end
  if flight and flight.Root and flight.Root.Parent then pcall(function() flight.Root.AssemblyLinearVelocity=Vector3.zero end) end
+ if flight and flight.Humanoid and flight.Humanoid.Parent and flight.Humanoid.Health>0 then
+  pcall(function()
+   if flight.Humanoid:GetState()==Enum.HumanoidStateType.Physics then
+    flight.Humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
+   end
+  end)
+ end
 end
 local function applyFlightCollisions(flight)
  if flight and flight.Character==P.Character then applyCharacterNoclip(flight.Character) end
@@ -236,6 +243,9 @@ local function enforceNoclip()
  local flight=B.Flight
  if flight and flight.Character==P.Character then
   applyCharacterNoclip(flight.Character)
+  if flight.Humanoid and flight.Humanoid.Health>0 and flight.Humanoid:GetState()~=Enum.HumanoidStateType.Physics then
+   flight.Humanoid:ChangeState(Enum.HumanoidStateType.Physics)
+  end
   if flight.Root.Parent then
    flight.Root.AssemblyLinearVelocity=Vector3.zero
    flight.Root.AssemblyAngularVelocity=Vector3.zero
@@ -256,7 +266,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV242"
+local bindName="DriftSteerV243"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -273,7 +283,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV242Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV243Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath or B.LowPerformance then return end
@@ -627,7 +637,7 @@ local function selectCoin(root,holder,s)
      local goal=Vector3.new(coin.Position.X,targetFloor+clearance,coin.Position.Z)
      -- An unverified departure may escape at the current floor or a nearby
      -- level; do not launch upward toward a remote floor from a stuck spot.
-     local points=(supported or math.abs(goal.Y-root.Position.Y)<=14) and directFlight(root,goal,box,size) or nil
+     local points=(supported or goal.Y<=root.Position.Y or goal.Y-root.Position.Y<=14) and directFlight(root,goal,box,size) or nil
      if points then
       B.FlightExpectedY=root.Position.Y
       B.FlightNoRouteReason=nil
@@ -672,9 +682,10 @@ local function flyFollow(points,target,s,opt)
  if not h then return "NO_CHARACTER" end
  halt()
  local expectedY=r.Position.Y
- local flight={Character=ch,Root=r}
+ local flight={Character=ch,Root=r,Humanoid=h}
  B.Flight=flight
  applyFlightCollisions(flight)
+ h:ChangeState(Enum.HumanoidStateType.Physics)
  r.AssemblyLinearVelocity=Vector3.zero
  r.AssemblyAngularVelocity=Vector3.zero
  log("AUTO_NOCLIP","ON")
@@ -685,6 +696,8 @@ local function flyFollow(points,target,s,opt)
  local finalGoal=points[#points].Position
  local lowY=math.min(expectedY,finalGoal.Y)-C.FlyRouteMargin
  local highY=math.max(expectedY,finalGoal.Y)+C.FlyRouteMargin
+ local descending=finalGoal.Y<expectedY-.5
+ local commanded=r.Position
  draw(points,false)
  while live(s) and B.MovementMode=="FLY" and B.Mode=="COLLECT" do
   local dt=RS.Heartbeat:Wait()
@@ -692,7 +705,8 @@ local function flyFollow(points,target,s,opt)
   local nh,nr,nc=character()
   if not nh or nc~=ch or nr~=r then halt();return "CHARACTER_CHANGED" end
   local actualY=r.Position.Y
-  if math.abs(actualY-expectedY)>C.FlyAltitudeTolerance or actualY<lowY-C.FlyAltitudeTolerance or actualY>highY+C.FlyAltitudeTolerance then
+  local tolerance=descending and 2.75 or C.FlyAltitudeTolerance
+  if math.abs(actualY-expectedY)>tolerance or actualY<lowY-C.FlyAltitudeTolerance or actualY>highY+C.FlyAltitudeTolerance then
    pauseFlight(("During flight: expectedY=%.2f actualY=%.2f"):format(expectedY,actualY))
    return "ALTITUDE_CHANGED"
   end
@@ -715,7 +729,7 @@ local function flyFollow(points,target,s,opt)
     -- Hold the validated endpoint so gravity cannot reset the arrival timer
     -- on every frame while waiting for the token's touch event.
     r.CFrame=r.CFrame+delta
-    expectedY=goal.Y;B.FlightExpectedY=expectedY
+    commanded=goal;expectedY=goal.Y;B.FlightExpectedY=expectedY
     if now-arrivedAt>C.FlyArrivalWait then
      log("FLIGHT_NO_PICKUP","Token remained after arrival")
      halt();return "NOT_COLLECTED"
@@ -729,13 +743,15 @@ local function flyFollow(points,target,s,opt)
     log("FLIGHT_STUCK",("distance=%.2f elapsed=%.2f"):format(distance,now-lastProgress))
     halt();return "FLIGHT_STUCK"
    end
-   local step=math.min(distance,C.FlySpeed*math.clamp(dt,0,.1),3.5)
-   local nextPosition=r.Position+delta.Unit*step
+   local origin=descending and commanded or r.Position
+   local remaining=goal-origin
+   local step=math.min(remaining.Magnitude,C.FlySpeed*math.clamp(dt,0,.1),3.5)
+   local nextPosition=remaining.Magnitude>.001 and origin+remaining.Unit*step or goal
    if nextPosition.Y<lowY or nextPosition.Y>highY then
     pauseFlight(("Route exceeded altitude bounds: %.2f"):format(nextPosition.Y));return "HEIGHT_LIMIT"
    end
-   expectedY=nextPosition.Y;B.FlightExpectedY=expectedY
-   r.CFrame=r.CFrame+delta.Unit*step
+   commanded=nextPosition;expectedY=nextPosition.Y;B.FlightExpectedY=expectedY
+   r.CFrame=r.CFrame+(nextPosition-r.Position)
   end
  end
  halt();return "CANCELLED"
@@ -916,7 +932,7 @@ end)
  task.spawn(function()
  while B.Alive do
   if B.VoteBusy then task.wait(.2)
-  elseif os.clock()<(B.ManualTeleportUntil or 0) then task.wait(.1)
+  elseif B.LoopTarget or os.clock()<(B.ManualTeleportUntil or 0) then task.wait(.1)
   elseif not B.Enabled then task.wait(.4)
   elseif not roundUIActive() then halt();B.Status="Waiting for next round";task.wait(.3)
   else
@@ -1374,7 +1390,7 @@ local function buildGUI()
    AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
   round(b,8);return b
  end
- local gui=new("ScreenGui",nil,{Name="DriftV242",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ local gui=new("ScreenGui",nil,{Name="DriftV243",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
  -- Prefer the executor's overlay layer; ordinary PlayerGui remains a fallback.
  local parent
  if type(gethui)=="function" then
@@ -1400,7 +1416,7 @@ local function buildGUI()
  emblem.TextXAlignment=Enum.TextXAlignment.Center
  local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
  logo.TextXAlignment=Enum.TextXAlignment.Center
- label(sidebar,"v2.4.2",20,405,125,22,12,theme.muted)
+ label(sidebar,"v2.4.3",20,405,125,22,12,theme.muted)
  local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
  local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
  title.Active=true;logo.Active=true;emblem.Active=true
@@ -1502,14 +1518,39 @@ local function buildGUI()
  round(selectionCard,8);stroke(selectionCard)
  local playerSelect=label(selectionCard,"Choose a player",10,0,300,40,14,theme.white)
  local playerTeleport=button(targetPage,"Teleport",329,0,155,40,theme.accentDark);stroke(playerTeleport)
- local playerTpStatus=label(targetPage,"Select a player to teleport to",4,43,475,24,12,theme.muted)
- local targets=new("ScrollingFrame",targetPage,{Position=UDim2.fromOffset(0,73),Size=UDim2.fromOffset(484,232),CanvasSize=UDim2.fromOffset(0,0),ScrollBarThickness=4,BackgroundTransparency=1,BorderSizePixel=0,ScrollingDirection=Enum.ScrollingDirection.Y})
+ local loopButton=button(targetPage,"Loop Teleport: OFF",0,48,238,38,theme.surface);stroke(loopButton)
+ local spectateButton=button(targetPage,"Spectate: OFF",246,48,238,38,theme.surface);stroke(spectateButton)
+ local playerTpStatus=label(targetPage,"Select a player to teleport to",4,91,475,24,12,theme.muted)
+ local targets=new("ScrollingFrame",targetPage,{Position=UDim2.fromOffset(0,119),Size=UDim2.fromOffset(484,186),CanvasSize=UDim2.fromOffset(0,0),ScrollBarThickness=4,BackgroundTransparency=1,BorderSizePixel=0,ScrollingDirection=Enum.ScrollingDirection.Y})
+ local cameraSaved=nil
+ local function refreshTargetButtons()
+  loopButton.Text=B.LoopTarget and "Loop Teleport: ON" or "Loop Teleport: OFF"
+  spectateButton.Text=B.SpectateTarget and "Spectate: ON" or "Spectate: OFF"
+  loopButton.BackgroundColor3=B.LoopTarget and theme.accentDark or theme.surface
+  spectateButton.BackgroundColor3=B.SpectateTarget and theme.accentDark or theme.surface
+ end
+ local function restoreTargetCamera()
+  local state=cameraSaved;cameraSaved=nil
+  if not state then return end
+  local camera=WS.CurrentCamera
+  if not camera then return end
+  local own=P.Character and P.Character:FindFirstChildOfClass("Humanoid")
+  pcall(function()
+   camera.CameraSubject=state.Subject and state.Subject.Parent and state.Subject or own
+   camera.CameraType=state.Type
+  end)
+ end
+ B.RestoreTargetCamera=restoreTargetCamera
+ local function stopTarget()
+  B.LoopTarget=false;B.SpectateTarget=false;restoreTargetCamera();refreshTargetButtons()
+ end
  local function updatePlayerSelection()
   local other=selectedPlayerId and Players:GetPlayerByUserId(selectedPlayerId)
   if not other then selectedPlayerId=nil end
   playerSelect.Text=other and (other.DisplayName.."  (@"..other.Name..")") or "Choose player"
   playerSelect.TextTruncate=Enum.TextTruncate.AtEnd
   playerTeleport.BackgroundColor3=other and theme.accentDark or theme.surface
+  refreshTargetButtons()
  end
  local function renderPlayerList(excludeId)
   local scroll=targets.CanvasPosition
@@ -1526,8 +1567,9 @@ local function buildGUI()
    new("UIPadding",row,{PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
    row.MouseButton1Click:Connect(function()
     if not B.Alive then return end
+    if selectedPlayerId~=id then stopTarget() end
     selectedPlayerId=id;updatePlayerSelection()
-    playerTpStatus.Text="Ready to teleport"
+    playerTpStatus.Text="Target selected"
     renderPlayerList()
    end)
   end
@@ -1538,32 +1580,72 @@ local function buildGUI()
  connect(Players.PlayerAdded,function() renderPlayerList() end)
  connect(Players.PlayerRemoving,function(other)
   if selectedPlayerId==other.UserId then
-   selectedPlayerId=nil;updatePlayerSelection();playerTpStatus.Text="Selected player left"
+   stopTarget();selectedPlayerId=nil;updatePlayerSelection();playerTpStatus.Text="Selected player left"
   end
   renderPlayerList(other.UserId)
  end)
- connect(playerTeleport.MouseButton1Click,function()
-  if not B.Alive then return end
-  local other=selectedPlayerId and Players:GetPlayerByUserId(selectedPlayerId)
-  if not other or other==P then playerTpStatus.Text="Choose a player first";return end
+ local function moveToTarget(other,looping)
+  if not other or other==P then return false,"Choose a player first" end
   local targetCharacter=other.Character
   local targetRoot=targetCharacter and targetCharacter:FindFirstChild("HumanoidRootPart")
   local targetHumanoid=targetCharacter and targetCharacter:FindFirstChildOfClass("Humanoid")
   local h,r=character()
-  if not h or not r then playerTpStatus.Text="Wait for your character to spawn";return end
-  if not targetRoot or not targetHumanoid or targetHumanoid.Health<=0 then playerTpStatus.Text="Player is respawning or unavailable";return end
-  if B.VoteBusy then playerTpStatus.Text="Wait until automatic voting finishes";return end
-  -- Cancel any in-progress route and give the manual action priority without
-  -- changing the Auto Collect toggle.
-  B.Serial+=1;B.ManualTeleportUntil=os.clock()+3;halt();clearVisual()
+  if not h or not r then return false,"Wait for your character to spawn" end
+  if not targetRoot or not targetHumanoid or targetHumanoid.Health<=0 then return false,"Target is respawning" end
+  if B.VoteBusy then return false,"Wait until automatic voting finishes" end
+  if not looping then B.Serial+=1;halt();clearVisual() end
+  B.ManualTeleportUntil=os.clock()+3
   B.FlightExpectedY=nil;B.FlightRecoveryUntil=nil;B.PriorityCoin=nil
   r.AssemblyLinearVelocity=Vector3.zero;r.AssemblyAngularVelocity=Vector3.zero
   local destination=(targetRoot.CFrame*CFrame.new(0,0,3.5)).Position
-  local ok,err=pcall(function() r.CFrame=CFrame.new(destination) * r.CFrame.Rotation end)
-  if ok then
-   playerTpStatus.Text="Teleported to "..other.Name;B.Status=playerTpStatus.Text
-   log("PLAYER_TELEPORT",other.Name)
-  else playerTpStatus.Text="Teleport failed";log("ERROR","Player teleport: "..tostring(err)) end
+  local ok,err=pcall(function() r.CFrame=CFrame.new(destination)*r.CFrame.Rotation end)
+  if not ok then log("ERROR","Player teleport: "..tostring(err));return false,"Teleport failed" end
+  if not looping then B.Status="Teleported to "..other.Name;log("PLAYER_TELEPORT",other.Name) end
+  return true,looping and ("Following "..other.Name) or ("Teleported to "..other.Name)
+ end
+ connect(playerTeleport.MouseButton1Click,function()
+  if not B.Alive then return end
+  local other=selectedPlayerId and Players:GetPlayerByUserId(selectedPlayerId)
+  local _,message=moveToTarget(other,false);playerTpStatus.Text=message
+ end)
+ connect(loopButton.MouseButton1Click,function()
+  if not selectedPlayerId then playerTpStatus.Text="Choose a player first";return end
+  B.LoopTarget=not B.LoopTarget
+  if B.LoopTarget then B.Serial+=1;halt();clearVisual()
+  else B.ManualTeleportUntil=nil;playerTpStatus.Text="Loop stopped" end
+  refreshTargetButtons()
+ end)
+ connect(spectateButton.MouseButton1Click,function()
+  if not selectedPlayerId then playerTpStatus.Text="Choose a player first";return end
+  B.SpectateTarget=not B.SpectateTarget
+  if B.SpectateTarget then
+   local camera=WS.CurrentCamera
+   if camera then cameraSaved={Subject=camera.CameraSubject,Type=camera.CameraType} end
+  else restoreTargetCamera();playerTpStatus.Text="Spectate stopped" end
+  refreshTargetButtons()
+ end)
+ task.spawn(function()
+  while B.Alive do
+   if B.LoopTarget or B.SpectateTarget then
+    local other=selectedPlayerId and Players:GetPlayerByUserId(selectedPlayerId)
+    if not other then stopTarget()
+    else
+     if B.LoopTarget then
+      local _,message=moveToTarget(other,true);playerTpStatus.Text=message
+     end
+     if B.SpectateTarget then
+      local camera=WS.CurrentCamera
+      local h=other.Character and other.Character:FindFirstChildOfClass("Humanoid")
+      if camera and h and h.Health>0 then
+       if not cameraSaved then cameraSaved={Subject=camera.CameraSubject,Type=camera.CameraType} end
+       camera.CameraType=Enum.CameraType.Custom;camera.CameraSubject=h
+       if not B.LoopTarget then playerTpStatus.Text="Spectating "..other.Name end
+      elseif not B.LoopTarget then playerTpStatus.Text="Waiting for target respawn" end
+     end
+    end
+   end
+   task.wait(.25)
+  end
  end)
  updatePlayerSelection();renderPlayerList()
  local player=new("ScrollingFrame",pages.Player,{Size=UDim2.fromScale(1,1),CanvasSize=UDim2.fromOffset(0,370),ScrollBarThickness=4,BackgroundTransparency=1,BorderSizePixel=0,ScrollingDirection=Enum.ScrollingDirection.Y})
@@ -1825,16 +1907,18 @@ end
 buildGUI()
 function B:Destroy()
  if not self.Alive then return end
- self.Alive=false;self.Enabled=false;self.Serial+=1;self.ScanSerial+=1;setManualNoclip(false);halt();restoreCharacterCollisions();restorePlayerOverrides()
+ self.Alive=false;self.Enabled=false;self.LoopTarget=false;self.SpectateTarget=false
+ if self.RestoreTargetCamera then pcall(self.RestoreTargetCamera) end
+ self.Serial+=1;self.ScanSerial+=1;setManualNoclip(false);halt();restoreCharacterCollisions();restorePlayerOverrides()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V2.4.2 stopped");save();saveSettings()
+ log("SHUTDOWN","V2.4.3 stopped");save();saveSettings()
  clearRoleESP();clearGunESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V2.4.2 ready; starts OFF; steering priority Character+1")
-print("[Drift V2.4.2] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V2.4.2] Log:",fname)
+log("BOT_START","V2.4.3 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.4.3] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.4.3] Log:",fname)
