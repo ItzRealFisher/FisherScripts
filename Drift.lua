@@ -1,4 +1,4 @@
--- Drift V2.3.0 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V2.3.1 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 local G = getgenv()
 -- The integrated noclip replaces the standalone FisherNoclipMini controller (credit @ItzOnlyFisher).
@@ -14,13 +14,21 @@ local UIS=game:GetService("UserInputService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
 local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyAltitudeTolerance=1.25,FlyFloorTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
-local B={Alive=true,Enabled=false,AutoVote=false,PreferredMaps="",VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
+local B={Alive=true,Enabled=false,AutoVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V230_"..os.time()..".txt"
+local fname="Drift/Movement_V231_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 -- Per-account preferences. Collection always starts disabled.
 local HttpService=game:GetService("HttpService")
 local configPath="Drift/Settings_"..tostring(P.UserId)..".json"
+-- Seed only map names confirmed in the in-game vote displays.
+for _,name in ipairs({"Office 3","Train Station","Police Station","Snowball Fight!","Ice Castle","Ski Village"}) do B.KnownMaps[name:lower()]=name end
+local function knownMapList()
+ local list={}
+ for _,name in pairs(B.KnownMaps) do table.insert(list,name) end
+ table.sort(list,function(a,b) return a:lower()<b:lower() end)
+ return list
+end
 local settingsKeys={"AutoVote","ShowPath","GunESP","AutoGrabGun","RoleESP","ShowNames","ShowHighlights","AvoidMurderer","EquipFull","LowPerformance","AntiAFK","AntiFling","WalkOverride","JumpOverride"}
 local function loadSettings()
  if type(readfile)~="function" then return end
@@ -42,6 +50,9 @@ local function loadSettings()
  end
  if type(data.WalkSpeed)=="number" then B.WalkSpeed=math.floor(math.clamp(data.WalkSpeed,8,80)+.5) end
  if type(data.PreferredMaps)=="string" then B.PreferredMaps=data.PreferredMaps:sub(1,250) end
+ if type(data.KnownMaps)=="table" then
+  for i,name in ipairs(data.KnownMaps) do if i<=200 and type(name)=="string" and #name>0 and #name<=80 then B.KnownMaps[name:lower()]=name end end
+ end
  if type(data.JumpPower)=="number" then B.JumpPower=math.floor(math.clamp(data.JumpPower,0,150)+.5) end
  if type(data.FloatX)=="number" then B.FloatX=math.clamp(data.FloatX,0,1) end
  if type(data.FloatY)=="number" then B.FloatY=math.clamp(data.FloatY,0,1) end
@@ -49,7 +60,7 @@ local function loadSettings()
 end
 local function saveSettings()
  if type(writefile)~="function" then return false end
- local data={MovementMode=B.MovementMode,FlySpeed=C.FlySpeed,ToggleKey=B.ToggleKey,NoclipKey=B.NoclipKey,WalkSpeed=B.WalkSpeed,JumpPower=B.JumpPower,PreferredMaps=B.PreferredMaps,FloatX=B.FloatX,FloatY=B.FloatY}
+ local data={MovementMode=B.MovementMode,FlySpeed=C.FlySpeed,ToggleKey=B.ToggleKey,NoclipKey=B.NoclipKey,WalkSpeed=B.WalkSpeed,JumpPower=B.JumpPower,PreferredMaps=B.PreferredMaps,KnownMaps=knownMapList(),FloatX=B.FloatX,FloatY=B.FloatY}
  for _,key in ipairs(settingsKeys) do data[key]=B[key] end
  return pcall(function() writefile(configPath,HttpService:JSONEncode(data)) end)
 end
@@ -58,7 +69,7 @@ local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.3.0]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.3.1]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -215,7 +226,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV230"
+local bindName="DriftSteerV231"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -231,7 +242,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV230Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV231Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath or B.LowPerformance then return end
@@ -1048,6 +1059,14 @@ task.spawn(function()
  local voted=false
  while B.Alive do
   local options=voteOptions()
+  local learned=false
+  for _,option in ipairs(options) do
+   local key=option.Name:lower()
+   if not B.KnownMaps[key] and #option.Name<=80 then
+    B.KnownMaps[key]=option.Name;B.MapCatalogRevision+=1;learned=true;log("MAP_DISCOVERED",option.Name)
+   end
+  end
+  if learned then saveSettings() end
   local nearby=false
   for _,option in ipairs(options) do if nearVoteArea(option) then nearby=true;break end end
   if inRound(P) and not nearby then
@@ -1168,7 +1187,7 @@ local function buildGUI()
    AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
   round(b,8);return b
  end
- local gui=new("ScreenGui",nil,{Name="DriftV230",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ local gui=new("ScreenGui",nil,{Name="DriftV231",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
  -- Prefer the executor's overlay layer; ordinary PlayerGui remains a fallback.
  local parent
  if type(gethui)=="function" then
@@ -1194,7 +1213,7 @@ local function buildGUI()
  emblem.TextXAlignment=Enum.TextXAlignment.Center
  local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
  logo.TextXAlignment=Enum.TextXAlignment.Center
- label(sidebar,"v2.3.0",20,405,125,22,12,theme.muted)
+ label(sidebar,"v2.3.1",20,405,125,22,12,theme.muted)
  local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
  local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
  title.Active=true;logo.Active=true;emblem.Active=true
@@ -1339,11 +1358,55 @@ local function buildGUI()
  local mapInput=new("TextBox",voting,{Position=UDim2.fromOffset(0,78),Size=UDim2.fromOffset(484,38),BackgroundColor3=theme.surface,BorderSizePixel=0,Text=B.PreferredMaps,PlaceholderText="Office 3, Train Station, House 2",PlaceholderColor3=theme.muted,TextColor3=theme.white,TextSize=13,Font=Enum.Font.GothamMedium,TextXAlignment=Enum.TextXAlignment.Left,ClearTextOnFocus=false})
  round(mapInput,8);stroke(mapInput);new("UIPadding",mapInput,{PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
  connect(mapInput.FocusLost,function() B.PreferredMaps=mapInput.Text:sub(1,250);mapInput.Text=B.PreferredMaps;saveSettings() end)
- label(voting,"Chooses randomly when no preferred map is offered.",4,122,475,22,11,theme.muted)
- label(voting,"Available maps",4,151,475,23,13,theme.muted)
+ local browseMaps=button(voting,"Browse known maps",0,122,484,35,theme.surface);stroke(browseMaps)
+ label(voting,"Available maps",4,165,475,23,13,theme.muted)
  local mapRows={}
- for i=1,3 do mapRows[i]=label(voting,"—",10,178+(i-1)*28,462,26,14,theme.white) end
+ for i=1,3 do mapRows[i]=label(voting,"—",10,190+(i-1)*26,462,24,14,theme.white) end
  local voteStatus=label(voting,"Waiting for voting",4,272,475,25,12,theme.accent)
+ local mapPicker=new("Frame",voting,{Position=UDim2.fromOffset(0,0),Size=UDim2.fromScale(1,1),BackgroundColor3=theme.bg,BorderSizePixel=0,Visible=false,ZIndex=5})
+ local pickerHeading=label(mapPicker,"Known maps",5,0,350,35,16,theme.white,Enum.Font.GothamBold)
+ local backButton=button(mapPicker,"Back",388,0,96,34,theme.surface);stroke(backButton)
+ label(mapPicker,"Select maps in preference order. Random fallback if unavailable.",5,40,474,25,11,theme.muted)
+ local mapList=new("ScrollingFrame",mapPicker,{Position=UDim2.fromOffset(0,72),Size=UDim2.fromOffset(484,190),CanvasSize=UDim2.fromOffset(0,0),ScrollBarThickness=4,BackgroundTransparency=1,BorderSizePixel=0,ScrollingDirection=Enum.ScrollingDirection.Y})
+ local pickerNote=label(mapPicker,"New maps are saved as they appear in voting.",5,269,474,26,11,theme.muted)
+ local pickerRevision=-1
+ local function preferences()
+  local list={}
+  for value in B.PreferredMaps:gmatch("[^,;]+") do
+   value=trim(value)
+   if value~="" then table.insert(list,value) end
+  end
+  return list
+ end
+ local function redrawPicker()
+  local scroll=mapList.CanvasPosition
+  mapList:ClearAllChildren()
+  local names=knownMapList()
+  local selected=preferences()
+  pickerHeading.Text=("Known maps (%d)"):format(#names)
+  for i,name in ipairs(names) do
+   local position=nil
+   for j,value in ipairs(selected) do if value:lower()==name:lower() then position=j;break end end
+   local row=button(mapList,(position and ("✓ "..position.."  ") or "+  ")..name,0,(i-1)*38,474,33,position and theme.accentDark or theme.surface)
+   row.TextColor3=position and theme.accent or theme.white;row.TextXAlignment=Enum.TextXAlignment.Left
+   new("UIPadding",row,{PaddingLeft=UDim.new(0,12)})
+   row.MouseButton1Click:Connect(function()
+    local items=preferences();local found
+    for j,value in ipairs(items) do if value:lower()==name:lower() then found=j;break end end
+    if found then table.remove(items,found) else table.insert(items,name) end
+    local nextValue=table.concat(items,", ")
+    if #nextValue>250 then pickerNote.Text="Preference list is full.";return end
+    B.PreferredMaps=nextValue;mapInput.Text=nextValue;saveSettings()
+    pickerNote.Text="New maps are saved as they appear in voting."
+    redrawPicker()
+   end)
+  end
+  mapList.CanvasSize=UDim2.fromOffset(0,#names*38)
+  mapList.CanvasPosition=Vector2.new(0,math.min(scroll.Y,math.max(0,#names*38-190)))
+  pickerRevision=B.MapCatalogRevision
+ end
+ connect(browseMaps.MouseButton1Click,function() mapPicker.Visible=true;redrawPicker() end)
+ connect(backButton.MouseButton1Click,function() mapPicker.Visible=false end)
  local settings=pages.Settings
  local speedRow=new("Frame",settings,{Size=UDim2.fromOffset(484,68),BackgroundColor3=theme.surface,BorderSizePixel=0})
  round(speedRow,8);stroke(speedRow)
@@ -1479,6 +1542,8 @@ local function buildGUI()
   dot.BackgroundColor3=B.Enabled and theme.accent or theme.muted
   footerText.Text=B.Status
   voteStatus.Text=B.VoteStatus
+  browseMaps.Text=("Browse known maps (%d)"):format(#knownMapList())
+  if mapPicker.Visible and pickerRevision~=B.MapCatalogRevision then redrawPicker() end
   for i,row in ipairs(mapRows) do local option=B.VoteOptions[i];row.Text=option and (option.Name.."  |  Votes: "..option.Votes) or "—" end
   afkStatus.Text=not B.AntiAFK and "Anti-AFK disabled" or (B.AfkError and "Anti-AFK error - see movement log" or ("Anti-AFK pulses: "..B.AfkPulses))
  end
@@ -1496,13 +1561,13 @@ function B:Destroy()
  self.Alive=false;self.Enabled=false;self.Serial+=1;self.ScanSerial+=1;setManualNoclip(false);halt();restoreCharacterCollisions();restorePlayerOverrides()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V2.3.0 stopped");save();saveSettings()
+ log("SHUTDOWN","V2.3.1 stopped");save();saveSettings()
  clearRoleESP();clearGunESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V2.3.0 ready; starts OFF; steering priority Character+1")
-print("[Drift V2.3.0] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V2.3.0] Log:",fname)
+log("BOT_START","V2.3.1 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.3.1] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.3.1] Log:",fname)
