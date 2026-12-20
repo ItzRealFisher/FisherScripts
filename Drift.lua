@@ -1,4 +1,4 @@
--- Drift V1.5.0 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V2.0.0 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 local G = getgenv()
 if G.DriftFarm and type(G.DriftFarm.Destroy)=="function" then pcall(function() G.DriftFarm:Destroy() end) end
@@ -12,15 +12,37 @@ local UIS=game:GetService("UserInputService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
 local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyAltitudeTolerance=1.25,FlyFloorTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
-local B={Alive=true,Enabled=false,MovementMode="WALK",Flight=nil,ShowPath=true,RoleESP=false,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
+local B={Alive=true,Enabled=false,MovementMode="WALK",Flight=nil,ShowPath=true,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V150_"..os.time()..".txt"
+local fname="Drift/Movement_V200_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
+-- Per-account preferences. Collection always starts disabled.
+local HttpService=game:GetService("HttpService")
+local configPath="Drift/Settings_"..tostring(P.UserId)..".json"
+local settingsKeys={"ShowPath","RoleESP","ShowNames","ShowHighlights","AvoidMurderer","EquipFull","LowPerformance","AntiAFK","AntiFling"}
+local function loadSettings()
+ if type(readfile)~="function" then return end
+ local ok,data=pcall(function()
+  if type(isfile)=="function" and not isfile(configPath) then return nil end
+  return HttpService:JSONDecode(readfile(configPath))
+ end)
+ if not ok or type(data)~="table" then return end
+ for _,key in ipairs(settingsKeys) do if type(data[key])=="boolean" then B[key]=data[key] end end
+ if data.MovementMode=="WALK" or data.MovementMode=="FLY" then B.MovementMode=data.MovementMode end
+ if type(data.FlySpeed)=="number" then C.FlySpeed=math.clamp(data.FlySpeed,12,60) end
+end
+local function saveSettings()
+ if type(writefile)~="function" then return false end
+ local data={MovementMode=B.MovementMode,FlySpeed=C.FlySpeed}
+ for _,key in ipairs(settingsKeys) do data[key]=B[key] end
+ return pcall(function() writefile(configPath,HttpService:JSONEncode(data)) end)
+end
+loadSettings()
 local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V1.5.0]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.0.0]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -120,7 +142,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV150"
+local bindName="DriftSteerV200"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -136,10 +158,10 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV150Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV200Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
- clearVisual();if not B.ShowPath then return end
+ clearVisual();if not B.ShowPath or B.LowPerformance then return end
  for i=2,math.min(#points,65) do
   local a=points[i-1].Position+Vector3.new(0,.6,0)
   local b=points[i].Position+Vector3.new(0,.6,0)
@@ -305,7 +327,7 @@ local function weaponKind(tool)
  if n:find("gun",1,true) or n:find("revolver",1,true) or n:find("pistol",1,true) then return "Gun" end
 end
 local function danger(root)
- if roleOf(P)=="murderer" then return nil end
+ if not B.AvoidMurderer or roleOf(P)=="murderer" then return nil end
  local known=B.KnownMurderer
  if known and (not known.Parent or not inRound(known) or (roleOf(known)~=nil and roleOf(known)~="murderer")) then
   B.KnownMurderer=nil;known=nil
@@ -352,6 +374,7 @@ local function stepSafe(root,position)
  return not (threat.Distance<C.ThreatClearance and d<threat.Distance-.75)
 end
 local function equipWhenFull()
+ if not B.EquipFull then return nil end
  local h,_,ch=character()
  if not h or not inRound(P) then return nil end
  local role=roleOf(P)
@@ -691,7 +714,7 @@ end
       if not B.Round or lastHolder~=holder then
        B.Round=true;lastHolder=holder;B.Map=map;B.Coins=holder;lowSamples=0;resetRound("Map entered "..map.Name)
       else B.Map=map;B.Coins=holder end
-      scanMap(root,holder)
+      if not B.LowPerformance then scanMap(root,holder) end
      elseif B.Round then
       B.MissingAt=B.MissingAt or os.clock()
       if os.clock()-B.MissingAt>C.MapGrace then
@@ -797,6 +820,7 @@ local function clearRoleESP()
  for player in pairs(espItems) do removeESP(player) end
 end
 local function updateRoleESP()
+ if B.LowPerformance or not B.RoleESP then clearRoleESP();return end
  local seen={}
  for _,player in ipairs(Players:GetPlayers()) do
   local role=roleOf(player)
@@ -823,6 +847,7 @@ local function updateRoleESP()
     item={Character=ch,Highlight=highlight,Label=billboard,Text=textLabel}
     espItems[player]=item
    end
+   item.Highlight.Enabled=B.ShowHighlights;item.Label.Enabled=B.ShowNames
    item.Highlight.FillColor=color;item.Highlight.OutlineColor=color
    item.Text.TextColor3=color
    item.Text.Text=player.Name.." | "..role:sub(1,1):upper()..role:sub(2)
@@ -832,100 +857,247 @@ local function updateRoleESP()
 end
 task.spawn(function()
  while B.Alive do
-  if B.RoleESP then updateRoleESP() end
-  task.wait(.35)
+  if B.RoleESP and not B.LowPerformance then updateRoleESP() end
+  task.wait(B.LowPerformance and .9 or .35)
  end
 end)
--- GUI
-local gui=Instance.new("ScreenGui");gui.Name="DriftV150";gui.ResetOnSpawn=false;gui.Parent=PG;B.Gui=gui
-local panel=Instance.new("Frame");panel.Size=UDim2.fromOffset(290,392);panel.Position=UDim2.new(.5,-145,.5,-196);panel.BackgroundColor3=Color3.fromRGB(23,27,39);panel.BorderSizePixel=0;panel.Active=true;panel.Parent=gui
-Instance.new("UICorner",panel).CornerRadius=UDim.new(0,10)
-local function label(t,y,size)
- local l=Instance.new("TextLabel");l.BackgroundTransparency=1;l.Size=UDim2.new(1,-20,0,24);l.Position=UDim2.fromOffset(10,y);l.Text=t;l.TextColor3=Color3.new(1,1,1);l.TextSize=size or 13;l.Font=Enum.Font.Gotham;l.Parent=panel;return l
-end
-local title=label("Drift V1.5.0",8,19);title.Font=Enum.Font.GothamBold
-local function button(t,y,color)
- local b=Instance.new("TextButton");b.Size=UDim2.new(1,-20,0,38);b.Position=UDim2.fromOffset(10,y);b.Text=t;b.TextColor3=Color3.new(1,1,1);b.TextSize=13;b.Font=Enum.Font.GothamBold;b.BackgroundColor3=color;b.Parent=panel;Instance.new("UICorner",b).CornerRadius=UDim.new(0,8);return b
-end
-local toggle=button("AUTO COLLECT: OFF",43,Color3.fromRGB(160,50,50))
-local movementButton=button("MODE: LEGIT",87,Color3.fromRGB(45,95,150))
-local show=button("SHOW PATH: ON",131,Color3.fromRGB(45,95,150))
-local afkButton=button("ANTI-AFK: ON",175,Color3.fromRGB(35,145,80))
-local flingButton=button("ANTI-FLING: ON",219,Color3.fromRGB(35,145,80))
-local espButton=button("ROLE ESP: OFF",263,Color3.fromRGB(160,50,50))
-local status=label("Ready",307,12)
-local saveButton=button("SAVE LOG",343,Color3.fromRGB(55,75,110))
-local drag=false;local start,origin
-local header=Instance.new("Frame");header.BackgroundTransparency=1;header.Size=UDim2.new(1,0,0,40);header.Parent=panel
-local function dragStart(input)
- if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then drag=true;start=input.Position;origin=panel.Position end
-end
-table.insert(B.Connections,header.InputBegan:Connect(dragStart))
-table.insert(B.Connections,UIS.InputEnded:Connect(function(input) if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then drag=false end end))
-table.insert(B.Connections,UIS.InputChanged:Connect(function(input)
- if not drag or (input.UserInputType~=Enum.UserInputType.MouseMovement and input.UserInputType~=Enum.UserInputType.Touch) then return end
- local d=input.Position-start;panel.Position=UDim2.new(origin.X.Scale,origin.X.Offset+d.X,origin.Y.Scale,origin.Y.Offset+d.Y)
-end))
-table.insert(B.Connections,toggle.MouseButton1Click:Connect(function()
- B.Enabled=not B.Enabled
- B.FlightExpectedY=nil
- if B.Enabled then
-  local full,count=bag();B.Count=count
-  if B.Full and not full then B.Full=false;B.FullCount=nil end
-  mode(B.Full and "SURVIVAL" or "COLLECT","User enabled");B.Status="Starting"
- else mode("IDLE","User disabled");B.Status="Paused";clearVisual() end
- log("TOGGLE",B.Enabled and "ON" or "OFF")
-end))
-table.insert(B.Connections,movementButton.MouseButton1Click:Connect(function()
- B.Serial+=1;halt();clearVisual();B.FlightExpectedY=nil;B.PriorityCoin=nil;B.BadCoins={};B.LastSwitch=0
- B.MovementMode=B.MovementMode=="WALK" and "FLY" or "WALK"
- B.Status=B.Enabled and "Switching movement mode" or "Ready"
- log("MOVEMENT_MODE",B.MovementMode)
-end))
-table.insert(B.Connections,show.MouseButton1Click:Connect(function() B.ShowPath=not B.ShowPath;if not B.ShowPath then clearVisual() end end))
-table.insert(B.Connections,afkButton.MouseButton1Click:Connect(function()
- B.AntiAFK=not B.AntiAFK
- log("AFK_TOGGLE",B.AntiAFK and "ON" or "OFF")
-end))
-table.insert(B.Connections,flingButton.MouseButton1Click:Connect(function()
- B.AntiFling=not B.AntiFling
- log("FLING_TOGGLE",B.AntiFling and "ON" or "OFF")
-end))
-table.insert(B.Connections,espButton.MouseButton1Click:Connect(function()
- B.RoleESP=not B.RoleESP
- if B.RoleESP then updateRoleESP() else clearRoleESP() end
- log("ROLE_ESP_TOGGLE",B.RoleESP and "ON" or "OFF")
-end))
-table.insert(B.Connections,saveButton.MouseButton1Click:Connect(function() log("MANUAL_SAVE","Requested");save() end))
-task.spawn(function()
- while B.Alive do
-  status.Text=B.Status
-  toggle.Text=not B.Enabled and "AUTO COLLECT: OFF" or (B.Mode=="SURVIVAL" and "BAG FULL: WAITING" or "AUTO COLLECT: ON")
-  toggle.BackgroundColor3=not B.Enabled and Color3.fromRGB(160,50,50) or (B.Mode=="SURVIVAL" and Color3.fromRGB(145,75,180) or Color3.fromRGB(35,145,80))
-  movementButton.Text=B.MovementMode=="FLY" and "MODE: NON-LEGIT (FLIGHT)" or "MODE: LEGIT (WALK)"
-  movementButton.BackgroundColor3=B.MovementMode=="FLY" and Color3.fromRGB(160,95,35) or Color3.fromRGB(45,95,150)
-  show.Text=B.ShowPath and "SHOW PATH: ON" or "SHOW PATH: OFF"
-  afkButton.Text=not B.AntiAFK and "ANTI-AFK: OFF" or (B.AfkError and "ANTI-AFK: ERROR | CHECK LOG" or "ANTI-AFK: ON")
-  afkButton.BackgroundColor3=not B.AntiAFK and Color3.fromRGB(160,50,50) or (B.AfkError and Color3.fromRGB(160,95,35) or Color3.fromRGB(35,145,80))
-  flingButton.Text=B.AntiFling and "ANTI-FLING: ON" or "ANTI-FLING: OFF"
-  flingButton.BackgroundColor3=B.AntiFling and Color3.fromRGB(35,145,80) or Color3.fromRGB(160,50,50)
-  espButton.Text=B.RoleESP and "ROLE ESP: ON" or "ROLE ESP: OFF"
-  espButton.BackgroundColor3=B.RoleESP and Color3.fromRGB(35,145,80) or Color3.fromRGB(160,50,50)
-  task.wait(.4)
+-- GUI | Drift 2.0 dashboard
+local function buildGUI()
+ local theme={
+  bg=Color3.fromRGB(17,19,21),side=Color3.fromRGB(20,23,25),surface=Color3.fromRGB(26,30,32),
+  line=Color3.fromRGB(46,51,54),accent=Color3.fromRGB(72,228,155),accentDark=Color3.fromRGB(25,62,46),
+  white=Color3.fromRGB(239,242,240),muted=Color3.fromRGB(152,160,163),off=Color3.fromRGB(63,69,73),
+  amber=Color3.fromRGB(235,174,79)
+ }
+ local function new(class,parent,props)
+  local obj=Instance.new(class)
+  for k,v in pairs(props or {}) do obj[k]=v end
+  obj.Parent=parent
+  return obj
  end
-end)
+ local function round(obj,r) new("UICorner",obj,{CornerRadius=UDim.new(0,r or 8)}) end
+ local function stroke(obj) new("UIStroke",obj,{Color=theme.line,Thickness=1}) end
+ local function connect(signal,fn) table.insert(B.Connections,signal:Connect(fn)) end
+ local function label(parent,value,x,y,w,h,size,color,font)
+  return new("TextLabel",parent,{BackgroundTransparency=1,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h),
+   Text=value,TextColor3=color or theme.white,TextSize=size or 14,Font=font or Enum.Font.GothamMedium,
+   TextXAlignment=Enum.TextXAlignment.Left,TextTruncate=Enum.TextTruncate.AtEnd})
+ end
+ local function button(parent,value,x,y,w,h,color)
+  local b=new("TextButton",parent,{Text=value,TextColor3=theme.white,TextSize=14,Font=Enum.Font.GothamMedium,
+   AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
+  round(b,8);return b
+ end
+ local gui=new("ScreenGui",PG,{Name="DriftV200",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=20})
+ B.Gui=gui
+ local panel=new("Frame",gui,{Size=UDim2.fromOffset(680,440),Position=UDim2.fromScale(.5,.5),AnchorPoint=Vector2.new(.5,.5),
+  BackgroundColor3=theme.bg,BorderSizePixel=0,Active=true,ClipsDescendants=true})
+ round(panel,12);stroke(panel)
+ local scaler=new("UIScale",panel,{Scale=1})
+ local sidebar=new("Frame",panel,{Size=UDim2.fromOffset(160,440),BackgroundColor3=theme.side,BorderSizePixel=0})
+ new("Frame",sidebar,{Position=UDim2.fromOffset(159,0),Size=UDim2.fromOffset(1,440),BackgroundColor3=theme.line,BorderSizePixel=0})
+ local emblem=label(sidebar,"≈",22,12,110,48,48,theme.accent,Enum.Font.GothamBold)
+ emblem.TextXAlignment=Enum.TextXAlignment.Center
+ local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
+ logo.TextXAlignment=Enum.TextXAlignment.Center
+ label(sidebar,"v2.0.0",20,405,125,22,12,theme.muted)
+ local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
+ local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
+ title.Active=true;logo.Active=true;emblem.Active=true
+ local statePill=button(main,"Paused",190,22,92,27,theme.surface);statePill.Active=false;statePill.TextSize=12
+ local minimize=button(main,"−",471,15,32,32,theme.surface);minimize.TextSize=23;stroke(minimize)
+ local footer=new("Frame",main,{Position=UDim2.fromOffset(18,382),Size=UDim2.fromOffset(484,40),BackgroundColor3=theme.surface,BorderSizePixel=0})
+ round(footer,8);stroke(footer)
+ local dot=new("Frame",footer,{Position=UDim2.fromOffset(12,15),Size=UDim2.fromOffset(10,10),BackgroundColor3=theme.muted,BorderSizePixel=0})
+ round(dot,10)
+ local footerText=label(footer,"Ready",30,0,438,40,13,theme.muted)
+ local pages,navs,switches={},{},{}
+ local activeTab="Farm"
+ for i,name in ipairs({"Farm","Visuals","Player","Settings"}) do
+  local nav=button(sidebar,name,12,107+(i-1)*47,136,39,theme.side)
+  nav.TextXAlignment=Enum.TextXAlignment.Left
+  new("UIPadding",nav,{PaddingLeft=UDim.new(0,16)})
+  navs[name]=nav
+  local page=new("Frame",main,{Position=UDim2.fromOffset(18,66),Size=UDim2.fromOffset(484,305),BackgroundTransparency=1,Visible=name=="Farm"})
+  pages[name]=page
+  connect(nav.MouseButton1Click,function()
+   activeTab=name
+   for key,frame in pairs(pages) do frame.Visible=key==name end
+   title.Text=name
+  end)
+ end
+ local function refreshSwitch(row,value)
+  row.Track.BackgroundColor3=value and theme.accent or theme.off
+  row.Knob.Position=UDim2.fromOffset(value and 25 or 3,3)
+ end
+ local function switch(parent,y,name,getter,change,featured)
+  local row=button(parent,"",0,y,484,44,featured and theme.accentDark or theme.surface)
+  stroke(row)
+  label(row,name,13,0,370,44,featured and 16 or 14,theme.white,featured and Enum.Font.GothamBold or Enum.Font.GothamMedium)
+  local track=new("Frame",row,{Position=UDim2.fromOffset(427,11),Size=UDim2.fromOffset(44,22),BackgroundColor3=theme.off,BorderSizePixel=0})
+  round(track,12)
+  local knob=new("Frame",track,{Position=UDim2.fromOffset(3,3),Size=UDim2.fromOffset(16,16),BackgroundColor3=theme.white,BorderSizePixel=0})
+  round(knob,10)
+  local entry={Track=track,Knob=knob,Get=getter}
+  table.insert(switches,entry)
+  refreshSwitch(entry,getter())
+  connect(row.MouseButton1Click,function() change(not getter());refreshSwitch(entry,getter()) end)
+  return row
+ end
+ local function setting(parent,y,name,key,after)
+  return switch(parent,y,name,function() return B[key] end,function(value)
+   B[key]=value
+   if after then after(value) end
+   saveSettings()
+   log("SETTING",key.."="..tostring(value))
+  end)
+ end
+ local function changeMovement(value)
+  if B.MovementMode==value then return end
+  B.Serial+=1;halt();clearVisual();B.FlightExpectedY=nil;B.PriorityCoin=nil;B.BadCoins={};B.LastSwitch=0
+  B.MovementMode=value;B.Status=B.Enabled and "Switching movement mode" or "Ready"
+  saveSettings();log("MOVEMENT_MODE",value)
+ end
+ local farm=pages.Farm
+ local modeBg=new("Frame",farm,{Size=UDim2.fromOffset(484,40),BackgroundColor3=theme.surface,BorderSizePixel=0})
+ round(modeBg,8);stroke(modeBg)
+ local legit=button(modeBg,"Legit",3,3,239,34,theme.surface)
+ local flight=button(modeBg,"Flight",242,3,239,34,theme.surface)
+ connect(legit.MouseButton1Click,function() changeMovement("WALK") end)
+ connect(flight.MouseButton1Click,function() changeMovement("FLY") end)
+ switch(farm,52,"Auto Collect",function() return B.Enabled end,function(value)
+  B.Enabled=value;B.FlightExpectedY=nil
+  if B.Enabled then
+   local full,count=bag();B.Count=count
+   if B.Full and not full then B.Full=false;B.FullCount=nil end
+   mode(B.Full and "SURVIVAL" or "COLLECT","User enabled");B.Status="Starting"
+  else
+   mode("IDLE","User disabled");halt();B.Status="Paused";clearVisual()
+  end
+  log("TOGGLE",value and "ON" or "OFF")
+ end,true)
+ setting(farm,104,"Avoid Murderer","AvoidMurderer")
+ setting(farm,154,"Equip Weapon When Full","EquipFull")
+ setting(farm,204,"Show Route","ShowPath",function(value) if not value then clearVisual() end end)
+ local visual=pages.Visuals
+ setting(visual,0,"Role ESP","RoleESP",function(value) if value then updateRoleESP() else clearRoleESP() end end)
+ setting(visual,50,"Player Names & Roles","ShowNames",function() updateRoleESP() end)
+ setting(visual,100,"Role Outlines","ShowHighlights",function() updateRoleESP() end)
+ label(visual,"Role colours",4,163,470,22,13,theme.muted)
+ local names={"murderer","sheriff","hero","innocent"}
+ for i,role in ipairs(names) do
+  local x=((i-1)%2)*242+4
+  local y=192+math.floor((i-1)/2)*36
+  local swatch=new("Frame",visual,{Position=UDim2.fromOffset(x,y+8),Size=UDim2.fromOffset(12,12),BackgroundColor3=roleColors[role],BorderSizePixel=0})
+  round(swatch,4)
+  label(visual,role:sub(1,1):upper()..role:sub(2),x+23,y,202,28,14)
+ end
+ local player=pages.Player
+ setting(player,0,"Anti-AFK","AntiAFK")
+ setting(player,50,"Anti-Fling","AntiFling")
+ local afkStatus=label(player,"Anti-AFK status: waiting for idle event",4,112,475,27,12,theme.muted)
+ local settings=pages.Settings
+ local speedRow=new("Frame",settings,{Size=UDim2.fromOffset(484,68),BackgroundColor3=theme.surface,BorderSizePixel=0})
+ round(speedRow,8);stroke(speedRow)
+ label(speedRow,"Flight Speed",13,4,325,26,14)
+ local speedValue=label(speedRow,"36 studs/s",350,4,121,26,13,theme.accent);speedValue.TextXAlignment=Enum.TextXAlignment.Right
+ local track=button(speedRow,"",13,36,458,14,theme.off)
+ local fill=new("Frame",track,{Size=UDim2.new(.5,0,1,0),BackgroundColor3=theme.accent,BorderSizePixel=0});round(fill,7)
+ local thumb=new("Frame",track,{Size=UDim2.fromOffset(18,18),AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),BackgroundColor3=theme.white,BorderSizePixel=0});round(thumb,10)
+ local function speedRefresh()
+  local ratio=math.clamp((C.FlySpeed-12)/48,0,1)
+  fill.Size=UDim2.new(ratio,0,1,0);thumb.Position=UDim2.fromScale(ratio,.5)
+  speedValue.Text=("%d studs/s"):format(math.floor(C.FlySpeed+.5))
+ end
+ local sliding=false
+ local function setSpeed(x)
+  local ratio=math.clamp((x-track.AbsolutePosition.X)/math.max(1,track.AbsoluteSize.X),0,1)
+  C.FlySpeed=math.floor(12+ratio*48+.5);speedRefresh()
+ end
+ connect(track.InputBegan,function(input)
+  if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+   sliding=true;setSpeed(input.Position.X)
+  end
+ end)
+ speedRefresh()
+ setting(settings,78,"Low Performance Mode","LowPerformance",function(value)
+  if value then clearVisual();clearRoleESP() elseif B.RoleESP then updateRoleESP() end
+ end)
+ label(settings,"Reduces visual rendering for multi-client farming.",5,123,475,23,11,theme.muted)
+ local saveConfig=button(settings,"Save Settings",0,156,236,39,theme.surface);stroke(saveConfig)
+ local saveLog=button(settings,"Save Log",248,156,236,39,theme.surface);stroke(saveLog)
+ local fileStatus=label(settings,"Preferences are saved per Roblox account.",4,200,475,24,12,theme.muted)
+ label(settings,"Right Shift  ·  Show / hide Drift",4,238,475,25,12,theme.muted)
+ connect(saveConfig.MouseButton1Click,function() fileStatus.Text=saveSettings() and "Settings saved." or "Settings storage unavailable.";log("MANUAL_CONFIG","Requested") end)
+ connect(saveLog.MouseButton1Click,function() log("MANUAL_SAVE","Requested");save();fileStatus.Text=type(writefile)=="function" and "Movement log requested." or "Log storage unavailable." end)
+ local floating=button(gui,"D",18,90,48,48,theme.accentDark)
+ floating.TextColor3=theme.accent;floating.TextSize=24;floating.Font=Enum.Font.GothamBlack;floating.Visible=false;stroke(floating)
+ local function showWindow(value) panel.Visible=value;floating.Visible=not value end
+ connect(minimize.MouseButton1Click,function() showWindow(false) end)
+ connect(floating.MouseButton1Click,function() showWindow(true) end)
+ local drag,start,origin=false,nil,nil
+ local function dragStart(input)
+  if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then drag=true;start=input.Position;origin=panel.Position end
+ end
+ connect(title.InputBegan,dragStart);connect(logo.InputBegan,dragStart);connect(emblem.InputBegan,dragStart)
+ connect(UIS.InputChanged,function(input)
+  if input.UserInputType~=Enum.UserInputType.MouseMovement and input.UserInputType~=Enum.UserInputType.Touch then return end
+  if sliding then setSpeed(input.Position.X)
+  elseif drag then
+   local d=input.Position-start;panel.Position=UDim2.new(origin.X.Scale,origin.X.Offset+d.X,origin.Y.Scale,origin.Y.Offset+d.Y)
+  end
+ end)
+ connect(UIS.InputEnded,function(input)
+  if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+   drag=false
+   if sliding then sliding=false;saveSettings();log("FLIGHT_SPEED",C.FlySpeed) end
+  end
+ end)
+ connect(UIS.InputBegan,function(input,processed)
+  if not processed and input.KeyCode==Enum.KeyCode.RightShift and not UIS:GetFocusedTextBox() then showWindow(not panel.Visible) end
+ end)
+ local function refresh()
+  local camera=WS.CurrentCamera
+  if camera then
+   local v=camera.ViewportSize
+   scaler.Scale=math.clamp(math.min((v.X-24)/680,(v.Y-24)/440),.32,1)
+  end
+  for name,nav in pairs(navs) do
+   nav.BackgroundColor3=activeTab==name and theme.accentDark or theme.side
+   nav.TextColor3=activeTab==name and theme.accent or theme.muted
+  end
+  for _,entry in ipairs(switches) do refreshSwitch(entry,entry.Get()) end
+  local walk=B.MovementMode=="WALK"
+  legit.BackgroundColor3=walk and theme.accent or theme.surface;legit.TextColor3=walk and theme.bg or theme.muted
+  flight.BackgroundColor3=not walk and theme.accent or theme.surface;flight.TextColor3=not walk and theme.bg or theme.muted
+  statePill.Text=not B.Enabled and "Paused" or (B.Full and "Bag Full" or "Active")
+  statePill.BackgroundColor3=B.Enabled and theme.accentDark or theme.surface
+  statePill.TextColor3=B.Enabled and theme.accent or theme.muted
+  dot.BackgroundColor3=B.Enabled and theme.accent or theme.muted
+  footerText.Text=B.Status
+  afkStatus.Text=not B.AntiAFK and "Anti-AFK disabled" or (B.AfkError and "Anti-AFK error - see movement log" or ("Anti-AFK pulses: "..B.AfkPulses))
+ end
+ refresh()
+ task.spawn(function()
+  while B.Alive do
+   if panel.Visible then refresh() end
+   task.wait(B.LowPerformance and .6 or .25)
+  end
+ end)
+end
+buildGUI()
 function B:Destroy()
  if not self.Alive then return end
  self.Alive=false;self.Enabled=false;self.Serial+=1;self.ScanSerial+=1;halt()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V1.5.0 stopped");save()
+ log("SHUTDOWN","V2.0.0 stopped");save();saveSettings()
  clearRoleESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V1.5.0 ready; starts OFF; steering priority Character+1")
-print("[Drift V1.5.0] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V1.5.0] Log:",fname)
+log("BOT_START","V2.0.0 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.0.0] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.0.0] Log:",fname)
