@@ -1,4 +1,4 @@
--- Drift V2.4.0 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V2.4.1 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 local G = getgenv()
 -- The integrated noclip replaces the standalone FisherNoclipMini controller (credit @ItzOnlyFisher).
@@ -13,10 +13,10 @@ local PF=game:GetService("PathfindingService")
 local UIS=game:GetService("UserInputService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
-local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyStallSeconds=1.35,FlyProgress=.55,FlyArrivalRadius=.65,FlyArrivalWait=.65,TeleportPickupWait=.65,TeleportMinInterval=.3,FlyAltitudeTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
+local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyStallSeconds=1.35,FlyProgress=.55,FlyArrivalRadius=.65,FlyArrivalWait=.65,FlyAltitudeTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
 local B={Alive=true,Enabled=false,AutoVote=false,MultiVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V240_"..os.time()..".txt"
+local fname="Drift/Movement_V241_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 -- Per-account preferences. Collection always starts disabled.
 local HttpService=game:GetService("HttpService")
@@ -38,7 +38,8 @@ local function loadSettings()
  end)
  if not ok or type(data)~="table" then return end
  for _,key in ipairs(settingsKeys) do if type(data[key])=="boolean" then B[key]=data[key] end end
- if data.MovementMode=="WALK" or data.MovementMode=="FLY" or data.MovementMode=="TELEPORT" then B.MovementMode=data.MovementMode end
+ if data.MovementMode=="WALK" or data.MovementMode=="FLY" then B.MovementMode=data.MovementMode
+ elseif data.MovementMode=="TELEPORT" then B.MovementMode="FLY" end
  if type(data.FlySpeed)=="number" then C.FlySpeed=math.clamp(data.FlySpeed,12,60) end
  if type(data.ToggleKey)=="string" then
   local valid,key=pcall(function() return Enum.KeyCode[data.ToggleKey] end)
@@ -70,7 +71,7 @@ local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.4.0]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.4.1]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -172,7 +173,7 @@ local function inRound(player)
 end
 local roundUIActive
 local function live(s)
- return B.Alive and B.Enabled and B.Serial==s and B.Round and B.Coins~=nil and not B.VoteBusy and roundUIActive~=nil and roundUIActive()
+ return B.Alive and B.Enabled and B.Serial==s and B.Round and B.Coins~=nil and not B.VoteBusy and os.clock()>=(B.ManualTeleportUntil or 0) and roundUIActive~=nil and roundUIActive()
 end
 -- Shared collision tracking prevents manual noclip and flight from restoring
 -- each other's saved collision states prematurely.
@@ -255,7 +256,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV240"
+local bindName="DriftSteerV241"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -272,7 +273,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV240Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV241Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath or B.LowPerformance then return end
@@ -595,7 +596,7 @@ local function directFlight(root,goal,box,size)
  return direct(root.Position,goal)
 end
 local function selectCoin(root,holder,s)
- if B.MovementMode=="FLY" or B.MovementMode=="TELEPORT" then
+ if B.MovementMode=="FLY" then
   if os.clock()<(B.FlightRecoveryUntil or 0) then return end
   -- A token can disappear while the avatar is inside an obstruction. Do not
   -- require a valid floor ray at the departure point in that situation.
@@ -631,7 +632,7 @@ local function selectCoin(root,holder,s)
       B.FlightExpectedY=root.Position.Y
       B.FlightNoRouteReason=nil
       if not supported then log("FLIGHT_ESCAPE","Departing obstructed floor") end
-      log("FLIGHT_PLAN",("%s startY=%.2f goalY=%.2f"):format(B.MovementMode=="TELEPORT" and "TELEPORT_DIRECT" or "NOCLIP_DIRECT",root.Position.Y,goal.Y))
+      log("FLIGHT_PLAN",("NOCLIP_DIRECT startY=%.2f goalY=%.2f"):format(root.Position.Y,goal.Y))
       return coin,points,true
      end
     end
@@ -739,49 +740,8 @@ local function flyFollow(points,target,s,opt)
  end
  halt();return "CANCELLED"
 end
--- Teleport is independent of the flight speed and path-following loop.
-local function teleportFollow(points,target,s,opt)
- local h,r,ch=character()
- if not h or not live(s) or B.MovementMode~="TELEPORT" or B.Mode~="COLLECT" then return "CANCELLED" end
- if not coinOK(opt.Coin,opt.Holder) then return "COIN_DISAPPEARED" end
- local goal=points[#points].Position
- if not targetSafe(r,opt.Coin.Position) or not stepSafe(r,goal) then return "DANGER" end
- if not B.Map or not B.Map:IsA("Model") then return "CANCELLED" end
- local ok,box,size=pcall(function() return B.Map:GetBoundingBox() end)
- if not ok or not directFlight(r,goal,box,size) then return "HEIGHT_LIMIT" end
- halt()
- -- Briefly use the shared collision controller for the relocation, then
- -- restore normal collision at the destination so the coin can register.
- local flight={Character=ch,Root=r}
- B.Flight=flight
- applyFlightCollisions(flight)
- r.AssemblyLinearVelocity=Vector3.zero
- r.AssemblyAngularVelocity=Vector3.zero
- local started=os.clock()
- draw(points,false)
- r.CFrame=r.CFrame+(goal-r.Position)
- log("COIN_TELEPORT",("targetY=%.2f"):format(goal.Y))
- RS.Heartbeat:Wait()
- if not live(s) or B.MovementMode~="TELEPORT" or P.Character~=ch then halt();return "CANCELLED" end
- halt()
- local collected=false
- repeat
-  if not live(s) or B.MovementMode~="TELEPORT" or B.Mode~="COLLECT" then return "CANCELLED" end
-  local nh,nr,nc=character()
-  if not nh or nc~=ch or nr~=r then return "CHARACTER_CHANGED" end
-  if not insideMap(B.Map,r) then return "HEIGHT_LIMIT" end
-  collected=not coinOK(opt.Coin,opt.Holder)
-  if collected and os.clock()-started>=C.TeleportMinInterval then return "REACHED" end
-  if not collected and not targetSafe(r,opt.Coin.Position) then return "DANGER" end
-  RS.Heartbeat:Wait()
- until os.clock()-started>=C.TeleportPickupWait
- if collected then return "REACHED" end
- log("TELEPORT_NO_PICKUP","Coin remained after teleport")
- return "NOT_COLLECTED"
-end
 local function follow(points,target,s,opt)
  opt=opt or {}
- if B.MovementMode=="TELEPORT" and opt.Flight and not opt.Survival then return teleportFollow(points,target,s,opt) end
  if B.MovementMode=="FLY" and opt.Flight and not opt.Survival then return flyFollow(points,target,s,opt) end
  local h,r,ch=character();if not h then return "NO_CHARACTER" end
  local index=2;local started=os.clock();local lastProgress=os.clock();local progressIndex=-1;local bestDistance=math.huge;local recovering=nil;local jumped={};local smoothed=Vector3.zero;local lastJump=0;local lastRetargetScan=0;local recoveryJumps=0
@@ -956,6 +916,7 @@ end)
  task.spawn(function()
  while B.Alive do
   if B.VoteBusy then task.wait(.2)
+  elseif os.clock()<(B.ManualTeleportUntil or 0) then task.wait(.1)
   elseif not B.Enabled then task.wait(.4)
   elseif not roundUIActive() then halt();B.Status="Waiting for next round";task.wait(.3)
   else
@@ -972,7 +933,7 @@ end)
     elseif B.Mode=="COLLECT" then
      local coin,points,flightRoute=selectCoin(root,B.Coins,s)
      if coin and live(s) then
-      B.Stats.Routes+=1;B.Status=flightRoute and (B.MovementMode=="TELEPORT" and "Teleporting to snow tokens" or "Flying to snow tokens (noclip)") or "Collecting snow tokens";log("TARGET_SELECTED",("distance=%.1f movement=%s rootY=%.1f coinY=%.1f"):format(dist(root.Position,coin.Position),flightRoute and B.MovementMode or "WALK",root.Position.Y,coin.Position.Y))
+      B.Stats.Routes+=1;B.Status=flightRoute and "Flying to snow tokens (noclip)" or "Collecting snow tokens";log("TARGET_SELECTED",("distance=%.1f movement=%s rootY=%.1f coinY=%.1f"):format(dist(root.Position,coin.Position),flightRoute and "FLY" or "WALK",root.Position.Y,coin.Position.Y))
       local ok,result,nextCoin=pcall(follow,points,coin.Position,s,{Coin=coin,Holder=B.Coins,Flight=flightRoute})
       if ok and result=="STUCK" and not flightRoute and live(s) and coinOK(coin,B.Coins) then
        local _,retryRoot=character()
@@ -1007,7 +968,7 @@ end)
       else
        if B.Enabled then
         if B.MovementMode=="FLY" and os.clock()<(B.FlightRecoveryUntil or 0) then B.Status="Flight recovering: height changed"
-        else B.Status=B.MovementMode~="WALK" and (B.FlightNoRouteReason or "No safe destination") or "Searching for snow tokens" end
+        else B.Status=B.MovementMode=="FLY" and (B.FlightNoRouteReason or "No safe flight route") or "Searching for snow tokens" end
        end
        task.wait(.6)
       end
@@ -1413,7 +1374,7 @@ local function buildGUI()
    AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
   round(b,8);return b
  end
- local gui=new("ScreenGui",nil,{Name="DriftV240",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ local gui=new("ScreenGui",nil,{Name="DriftV241",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
  -- Prefer the executor's overlay layer; ordinary PlayerGui remains a fallback.
  local parent
  if type(gethui)=="function" then
@@ -1439,7 +1400,7 @@ local function buildGUI()
  emblem.TextXAlignment=Enum.TextXAlignment.Center
  local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
  logo.TextXAlignment=Enum.TextXAlignment.Center
- label(sidebar,"v2.4.0",20,405,125,22,12,theme.muted)
+ label(sidebar,"v2.4.1",20,405,125,22,12,theme.muted)
  local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
  local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
  title.Active=true;logo.Active=true;emblem.Active=true
@@ -1500,12 +1461,10 @@ local function buildGUI()
  local farm=pages.Farm
  local modeBg=new("Frame",farm,{Size=UDim2.fromOffset(484,40),BackgroundColor3=theme.surface,BorderSizePixel=0})
  round(modeBg,8);stroke(modeBg)
- local legit=button(modeBg,"Legit",3,3,157,34,theme.surface)
- local flight=button(modeBg,"Flight",163,3,157,34,theme.surface)
- local teleport=button(modeBg,"Teleport",323,3,158,34,theme.surface)
+ local legit=button(modeBg,"Legit",3,3,239,34,theme.surface)
+ local flight=button(modeBg,"Flight",242,3,239,34,theme.surface)
  connect(legit.MouseButton1Click,function() changeMovement("WALK") end)
  connect(flight.MouseButton1Click,function() changeMovement("FLY") end)
- connect(teleport.MouseButton1Click,function() changeMovement("TELEPORT") end)
  switch(farm,52,"Auto Collect",function() return B.Enabled end,function(value)
   B.Enabled=value;B.FlightExpectedY=nil;B.FlightRecoveryUntil=nil
   if B.Enabled then
@@ -1536,14 +1495,88 @@ local function buildGUI()
   label(visual,role:sub(1,1):upper()..role:sub(2),x+23,y,202,28,14)
  end
  local capturingKey,capturingNoclip=false,false
- local player=new("ScrollingFrame",pages.Player,{Size=UDim2.fromScale(1,1),CanvasSize=UDim2.fromOffset(0,370),ScrollBarThickness=4,BackgroundTransparency=1,BorderSizePixel=0,ScrollingDirection=Enum.ScrollingDirection.Y})
- setting(player,0,"Anti-AFK","AntiAFK")
- setting(player,50,"Anti-Fling","AntiFling")
- local _,noclipLabel=switch(player,100,"Noclip",function() return B.ManualNoclip or B.Flight~=nil end,function(value)
+ local player=new("ScrollingFrame",pages.Player,{Size=UDim2.fromScale(1,1),CanvasSize=UDim2.fromOffset(0,445),ScrollBarThickness=4,BackgroundTransparency=1,BorderSizePixel=0,ScrollingDirection=Enum.ScrollingDirection.Y})
+ -- Manual player teleport. The selected player is resolved afresh on click.
+ local selectedPlayerId=nil
+ local playerSelect=button(player,"Choose player",0,0,320,40,theme.surface);stroke(playerSelect)
+ local playerTeleport=button(player,"Teleport",329,0,155,40,theme.accentDark);stroke(playerTeleport)
+ local playerTpStatus=label(player,"Select a player to teleport to",4,43,475,24,12,theme.muted)
+ local targetPicker=new("Frame",pages.Player,{Size=UDim2.fromScale(1,1),BackgroundColor3=theme.bg,BorderSizePixel=0,Visible=false})
+ label(targetPicker,"Choose player",5,0,350,35,16,theme.white,Enum.Font.GothamBold)
+ local targetBack=button(targetPicker,"Back",388,0,96,34,theme.surface);stroke(targetBack)
+ local targets=new("ScrollingFrame",targetPicker,{Position=UDim2.fromOffset(0,45),Size=UDim2.fromOffset(484,258),CanvasSize=UDim2.fromOffset(0,0),ScrollBarThickness=4,BackgroundTransparency=1,BorderSizePixel=0,ScrollingDirection=Enum.ScrollingDirection.Y})
+ local function updatePlayerSelection()
+  local other=selectedPlayerId and Players:GetPlayerByUserId(selectedPlayerId)
+  if not other then selectedPlayerId=nil end
+  playerSelect.Text=other and (other.DisplayName.."  (@"..other.Name..")") or "Choose player"
+  playerSelect.TextTruncate=Enum.TextTruncate.AtEnd
+  playerTeleport.BackgroundColor3=other and theme.accentDark or theme.surface
+ end
+ local function showPlayerPicker(value)
+  player.Visible=not value;targetPicker.Visible=value
+ end
+ local function renderPlayerList(excludeId)
+  targets:ClearAllChildren()
+  local list={}
+  for _,other in ipairs(Players:GetPlayers()) do
+   if other~=P and other.UserId~=excludeId then table.insert(list,other) end
+  end
+  table.sort(list,function(a,b) return a.Name:lower()<b.Name:lower() end)
+  for i,other in ipairs(list) do
+   local id=other.UserId
+   local row=button(targets,other.DisplayName.."  (@"..other.Name..")",0,(i-1)*42,474,37,id==selectedPlayerId and theme.accentDark or theme.surface)
+   row.TextXAlignment=Enum.TextXAlignment.Left;row.TextTruncate=Enum.TextTruncate.AtEnd
+   new("UIPadding",row,{PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
+   row.MouseButton1Click:Connect(function()
+    if not B.Alive then return end
+    selectedPlayerId=id;updatePlayerSelection()
+    playerTpStatus.Text="Ready to teleport"
+    showPlayerPicker(false)
+   end)
+  end
+  if #list==0 then label(targets,"No other players in this server",8,0,460,35,13,theme.muted) end
+  targets.CanvasSize=UDim2.fromOffset(0,#list*42)
+ end
+ connect(playerSelect.MouseButton1Click,function() renderPlayerList();showPlayerPicker(true) end)
+ connect(targetBack.MouseButton1Click,function() showPlayerPicker(false) end)
+ connect(Players.PlayerAdded,function() if targetPicker.Visible then renderPlayerList() end end)
+ connect(Players.PlayerRemoving,function(other)
+  if selectedPlayerId==other.UserId then
+   selectedPlayerId=nil;updatePlayerSelection();playerTpStatus.Text="Selected player left"
+  end
+  if targetPicker.Visible then renderPlayerList(other.UserId) end
+ end)
+ connect(playerTeleport.MouseButton1Click,function()
+  if not B.Alive then return end
+  local other=selectedPlayerId and Players:GetPlayerByUserId(selectedPlayerId)
+  if not other or other==P then playerTpStatus.Text="Choose a player first";return end
+  local targetCharacter=other.Character
+  local targetRoot=targetCharacter and targetCharacter:FindFirstChild("HumanoidRootPart")
+  local targetHumanoid=targetCharacter and targetCharacter:FindFirstChildOfClass("Humanoid")
+  local h,r=character()
+  if not h or not r then playerTpStatus.Text="Wait for your character to spawn";return end
+  if not targetRoot or not targetHumanoid or targetHumanoid.Health<=0 then playerTpStatus.Text="Player is respawning or unavailable";return end
+  if B.VoteBusy then playerTpStatus.Text="Wait until automatic voting finishes";return end
+  -- Cancel any in-progress route and give the manual action priority without
+  -- changing the Auto Collect toggle.
+  B.Serial+=1;B.ManualTeleportUntil=os.clock()+3;halt();clearVisual()
+  B.FlightExpectedY=nil;B.FlightRecoveryUntil=nil;B.PriorityCoin=nil
+  r.AssemblyLinearVelocity=Vector3.zero;r.AssemblyAngularVelocity=Vector3.zero
+  local destination=(targetRoot.CFrame*CFrame.new(0,0,3.5)).Position
+  local ok,err=pcall(function() r.CFrame=CFrame.new(destination) * r.CFrame.Rotation end)
+  if ok then
+   playerTpStatus.Text="Teleported to "..other.Name;B.Status=playerTpStatus.Text
+   log("PLAYER_TELEPORT",other.Name)
+  else playerTpStatus.Text="Teleport failed";log("ERROR","Player teleport: "..tostring(err)) end
+ end)
+ updatePlayerSelection()
+ setting(player,75,"Anti-AFK","AntiAFK")
+ setting(player,125,"Anti-Fling","AntiFling")
+ local _,noclipLabel=switch(player,175,"Noclip",function() return B.ManualNoclip or B.Flight~=nil end,function(value)
   if B.Flight then return end
   setManualNoclip(value)
  end)
- local noclipKeyButton=button(player,"Noclip Key: "..B.NoclipKey,0,150,484,35,theme.surface);stroke(noclipKeyButton)
+ local noclipKeyButton=button(player,"Noclip Key: "..B.NoclipKey,0,225,484,35,theme.surface);stroke(noclipKeyButton)
  connect(noclipKeyButton.MouseButton1Click,function()
   capturingNoclip=not capturingNoclip;capturingKey=false
   noclipKeyButton.Text=capturingNoclip and "Press a key (Esc cancels)" or ("Noclip Key: "..B.NoclipKey)
@@ -1580,9 +1613,9 @@ local function buildGUI()
   connect(enabled.MouseButton1Click,function() B[flag]=not B[flag];updatePlayerOverrides();refreshSlider();saveSettings() end)
   table.insert(playerSliderRefresh,refreshSlider);refreshSlider()
  end
- playerSlider(193,"Walk Speed","WalkSpeed","WalkOverride",8,80)
- playerSlider(260,"Jump Power","JumpPower","JumpOverride",0,150)
- local afkStatus=label(player,"Anti-AFK status: waiting for idle event",4,330,475,27,12,theme.muted)
+ playerSlider(268,"Walk Speed","WalkSpeed","WalkOverride",8,80)
+ playerSlider(335,"Jump Power","JumpPower","JumpOverride",0,150)
+ local afkStatus=label(player,"Anti-AFK status: waiting for idle event",4,405,475,27,12,theme.muted)
  local voting=pages.Voting
  setting(voting,0,"Auto Map Vote","AutoVote",function(value)
   if not value then B.MultiVote=false;if B.VoteBusy then halt() end end
@@ -1767,15 +1800,12 @@ local function buildGUI()
   end
   for _,entry in ipairs(switches) do refreshSwitch(entry,entry.Get()) end
   for _,refreshSlider in ipairs(playerSliderRefresh) do refreshSlider() end
-  noclipLabel.Text=B.Flight and (B.MovementMode=="TELEPORT" and "Noclip (automatic teleport)" or "Noclip (automatic flight)") or "Noclip"
+  noclipLabel.Text=B.Flight and "Noclip (automatic flight)" or "Noclip"
   if not capturingNoclip then noclipKeyButton.Text="Noclip Key: "..B.NoclipKey end
   if not capturingKey then keybindButton.Text="Toggle Key: "..B.ToggleKey end
   local walk=B.MovementMode=="WALK"
-  local flying=B.MovementMode=="FLY"
-  local teleporting=B.MovementMode=="TELEPORT"
   legit.BackgroundColor3=walk and theme.accent or theme.surface;legit.TextColor3=walk and theme.bg or theme.muted
-  flight.BackgroundColor3=flying and theme.accent or theme.surface;flight.TextColor3=flying and theme.bg or theme.muted
-  teleport.BackgroundColor3=teleporting and theme.accent or theme.surface;teleport.TextColor3=teleporting and theme.bg or theme.muted
+  flight.BackgroundColor3=not walk and theme.accent or theme.surface;flight.TextColor3=not walk and theme.bg or theme.muted
   statePill.Text=not B.Enabled and "Paused" or (B.Full and "Bag Full" or "Active")
   statePill.BackgroundColor3=B.Enabled and theme.accentDark or theme.surface
   statePill.TextColor3=B.Enabled and theme.accent or theme.muted
@@ -1801,13 +1831,13 @@ function B:Destroy()
  self.Alive=false;self.Enabled=false;self.Serial+=1;self.ScanSerial+=1;setManualNoclip(false);halt();restoreCharacterCollisions();restorePlayerOverrides()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V2.4.0 stopped");save();saveSettings()
+ log("SHUTDOWN","V2.4.1 stopped");save();saveSettings()
  clearRoleESP();clearGunESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V2.4.0 ready; starts OFF; steering priority Character+1")
-print("[Drift V2.4.0] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V2.4.0] Log:",fname)
+log("BOT_START","V2.4.1 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.4.1] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.4.1] Log:",fname)
