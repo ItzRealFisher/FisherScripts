@@ -1,4 +1,4 @@
--- Drift V1.2.3 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V1.3.0 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 local G = getgenv()
 if G.DriftFarm and type(G.DriftFarm.Destroy)=="function" then pcall(function() G.DriftFarm:Destroy() end) end
@@ -11,16 +11,16 @@ local PF=game:GetService("PathfindingService")
 local UIS=game:GetService("UserInputService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
-local C={FlySpeed=36,FlyTimeout=15,FlyAltitudeTolerance=1.25,FlyFloorTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,MapGrace=2.5}
+local C={FlySpeed=36,FlyTimeout=15,FlyAltitudeTolerance=1.25,FlyFloorTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
 local B={Alive=true,Enabled=false,MovementMode="WALK",Flight=nil,ShowPath=true,AntiAFK=true,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V123_"..os.time()..".txt"
+local fname="Drift/Movement_V130_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V1.2.3]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V1.3.0]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -89,7 +89,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV123"
+local bindName="DriftSteerV130"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -105,7 +105,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV123Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV130Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath then return end
@@ -175,7 +175,7 @@ local function findMap(root)
  return chosen,holder
 end
 local function resetRound(reason)
- B.Serial+=1;halt();B.Full=false;B.FullCount=nil;B.Count=nil;B.FlightExpectedY=nil;B.PriorityCoin=nil;B.LastSwitch=0;B.BadCoins={};B.BadPoints={};B.Points={};B.Scanned=nil;B.ScanSerial+=1;B.Scanning=false;clearVisual();B.Stats.Resets+=1
+ B.Serial+=1;halt();B.Full=false;B.FullCount=nil;B.Count=nil;B.KnownMurderer=nil;B.Danger=nil;B.LastDangerCheck=0;B.LastEquipTry=0;B.FlightExpectedY=nil;B.PriorityCoin=nil;B.LastSwitch=0;B.BadCoins={};B.BadPoints={};B.Points={};B.Scanned=nil;B.ScanSerial+=1;B.Scanning=false;clearVisual();B.Stats.Resets+=1
  B.Mode=B.Enabled and "COLLECT" or "IDLE";B.Status="New round";log("ROUND_RESET",reason)
 end
 local function lineClear(a,b,holder)
@@ -255,12 +255,76 @@ local function scanMap(root,holder)
   if id==B.ScanSerial then B.Points=points;B.Scanned=holder;B.Scanning=false;log("MAP_SCANNED",#points) end
  end)
 end
+-- Identify the murderer only after seeing an equipped knife in the active round.
+local function weaponKind(tool)
+ if not tool or not tool:IsA("Tool") then return nil end
+ local n=tool.Name:lower()
+ if n:find("knife",1,true) or n:find("blade",1,true) then return "Knife" end
+ if n:find("gun",1,true) or n:find("revolver",1,true) or n:find("pistol",1,true) then return "Gun" end
+end
+local function danger(root)
+ local known=B.KnownMurderer
+ if not known and os.clock()-B.LastDangerCheck>=.35 then
+  B.LastDangerCheck=os.clock()
+  for _,other in ipairs(Players:GetPlayers()) do
+   if other~=P and other.Character then
+    for _,tool in ipairs(other.Character:GetChildren()) do
+     if weaponKind(tool)=="Knife" then
+      known=other;B.KnownMurderer=other;log("MURDERER_SEEN",other.Name);break
+     end
+    end
+   end
+   if known then break end
+  end
+ end
+ local ch=known and known.Character
+ local r=ch and ch:FindFirstChild("HumanoidRootPart")
+ local h=ch and ch:FindFirstChildOfClass("Humanoid")
+ if not r or not h or h.Health<=0 then return nil end
+ return {Position=r.Position,Distance=(r.Position-root.Position).Magnitude,Knife=true,Name=known.Name}
+end
+local function targetSafe(root,position)
+ local threat=danger(root)
+ if not threat then return true end
+ local d=(position-threat.Position).Magnitude
+ if d<C.ThreatClearance then return false end
+ if threat.Distance<C.EvadeRadius and d<threat.Distance+5 then return false end
+ return true
+end
+local function stepSafe(root,position)
+ local threat=danger(root)
+ if not threat then return true end
+ local d=(position-threat.Position).Magnitude
+ return not (threat.Distance<C.ThreatClearance and d<threat.Distance-.75)
+end
+local function equipWhenFull()
+ local h,_,ch=character()
+ if not h then return nil end
+ for _,obj in ipairs(ch:GetChildren()) do
+  local kind=weaponKind(obj)
+  if kind then return kind end
+ end
+ if os.clock()-(B.LastEquipTry or 0)<1 then return nil end
+ B.LastEquipTry=os.clock()
+ local backpack=P:FindFirstChildOfClass("Backpack")
+ if backpack then
+  for _,obj in ipairs(backpack:GetChildren()) do
+   local kind=weaponKind(obj)
+   if kind then
+    local ok,err=pcall(function() h:EquipTool(obj) end)
+    if ok then log("FULL_EQUIP",kind);return obj.Parent==ch and kind or nil end
+    log("ERROR","Equip "..tostring(err));return nil
+   end
+  end
+ end
+ return nil
+end
 local function nearbyCoin(root,holder,current)
  local currentDistance=dist(root.Position,current.Position)
  if currentDistance<3 then return end
  local best,bestDistance=nil,math.huge
  for _,coin in ipairs(holder:GetChildren()) do
-  if coin~=current and coinOK(coin,holder) and os.clock()>=(B.BadCoins[coin] or 0) then
+  if coin~=current and coinOK(coin,holder) and os.clock()>=(B.BadCoins[coin] or 0) and targetSafe(root,coin.Position) then
    local delta=coin.Position-root.Position
    local d=flat(delta).Magnitude
    if d<=C.RetargetRadius and math.abs(delta.Y)<=3.5 and d+2.5<currentDistance and d<bestDistance then
@@ -328,7 +392,7 @@ local function selectCoin(root,holder,s)
   if clearance<1 or clearance>5.5 then return end
   local candidates={}
   for _,coin in ipairs(holder:GetChildren()) do
-   if coinOK(coin,holder) and os.clock()>=(B.BadCoins[coin] or 0) then
+   if coinOK(coin,holder) and os.clock()>=(B.BadCoins[coin] or 0) and targetSafe(root,coin.Position) then
     local d=(coin.Position-root.Position).Magnitude
     if d<C.MaxDistance then table.insert(candidates,{coin=coin,d=d}) end
    end
@@ -355,12 +419,12 @@ local function selectCoin(root,holder,s)
  end
  local preferred=B.PriorityCoin
  B.PriorityCoin=nil
- if coinOK(preferred,holder) and os.clock()>=(B.BadCoins[preferred] or 0) and lineClear(root.Position,preferred.Position,holder) then
+ if coinOK(preferred,holder) and os.clock()>=(B.BadCoins[preferred] or 0) and targetSafe(root,preferred.Position) and lineClear(root.Position,preferred.Position,holder) then
   return preferred,direct(root.Position,preferred.Position)
  end
  local list={}
  for _,coin in ipairs(holder:GetChildren()) do
-  if coinOK(coin,holder) and os.clock()>=(B.BadCoins[coin] or 0) then
+  if coinOK(coin,holder) and os.clock()>=(B.BadCoins[coin] or 0) and targetSafe(root,coin.Position) then
    local delta=coin.Position-root.Position
    local d=delta.Magnitude
    -- Prefer reachable tokens on the current floor over stacked tokens.
@@ -379,26 +443,6 @@ local function selectCoin(root,holder,s)
   if points then return coin,points end
   if why~="cancelled" then B.BadCoins[coin]=os.clock()+C.FailedCoinTTL;log("PATH_REJECTED",why.." coin="..coin:GetFullName()) end
  end
-end
-local function danger(root)
- if os.clock()-B.LastDangerCheck<.7 then return B.Danger end
- B.LastDangerCheck=os.clock();local closest=nil;local score=math.huge
- for _,other in ipairs(Players:GetPlayers()) do
-  if other~=P and other.Character then
-   local r=other.Character:FindFirstChild("HumanoidRootPart")
-   local h=other.Character:FindFirstChildOfClass("Humanoid")
-   if r and h and h.Health>0 then
-    local knife=false
-    for _,tool in ipairs(other.Character:GetChildren()) do
-     if tool:IsA("Tool") and (tool.Name:lower():find("knife") or tool.Name:lower():find("blade")) then knife=true end
-    end
-    local d=dist(root.Position,r.Position)
-    local rating=d-(knife and 30 or 0)
-    if rating<score then closest={Position=r.Position,Distance=d,Knife=knife,Name=other.Name};score=rating end
-   end
-  end
- end
- B.Danger=closest;return closest
 end
 local function flyFollow(points,target,s,opt)
  local h,r,ch=character()
@@ -429,6 +473,7 @@ local function flyFollow(points,target,s,opt)
   if os.clock()-started>C.FlyTimeout then halt();return "TIMEOUT" end
   applyFlightCollisions(flight)
   local goal=points[index].Position
+  if not targetSafe(r,opt.Coin.Position) or not stepSafe(r,goal) then halt();log("EVADE","Unsafe flight target");return "DANGER" end
   local delta=goal-r.Position
   local distance=delta.Magnitude
   r.AssemblyLinearVelocity=Vector3.zero
@@ -475,14 +520,13 @@ local function follow(points,target,s,opt)
   if not live(s) then break end
   local nh,nr,nc=character();if not nh or nc~=ch then halt();return "CHARACTER_CHANGED" end
   h,r=nh,nr
-  if opt.Survival then
-   if B.Mode~="SURVIVAL" then halt();return "MODE_CHANGED" end
+  if opt.Evade then
+   if B.Mode~="COLLECT" then halt();return "MODE_CHANGED" end
    local threat=danger(r)
-   if threat and threat.Distance<(threat.Knife and C.KnifeRadius or C.DangerRadius) and os.clock()-B.LastDangerChange>4 then
-    B.LastDangerChange=os.clock();halt();return "DANGER"
-   end
+   if not threat or threat.Distance>=C.ThreatClearance+5 then halt();return "SAFE" end
   elseif B.Mode~="COLLECT" then halt();return "MODE_CHANGED"
-  elseif not coinOK(opt.Coin,opt.Holder) then halt();B.Stats.Lost+=1;return "COIN_DISAPPEARED" end
+  elseif not coinOK(opt.Coin,opt.Holder) then halt();B.Stats.Lost+=1;return "COIN_DISAPPEARED"
+  elseif not targetSafe(r,opt.Coin.Position) then halt();log("EVADE","Unsafe walking target");return "DANGER" end
   if dist(r.Position,target)<(opt.Survival and 5 or C.CollectRadius) and math.abs(r.Position.Y-target.Y)<4 then
    halt()
    if not opt.Survival then
@@ -515,6 +559,7 @@ local function follow(points,target,s,opt)
   end
   wp=points[index]
   local aim=wp and wp.Position or target
+  if not opt.Evade and not stepSafe(r,aim) then halt();log("EVADE","Murderer near route");return "DANGER" end
   local delta=flat(aim-r.Position)
   if delta.Magnitude>.05 then
    local direction=delta.Unit
@@ -547,25 +592,31 @@ local function follow(points,target,s,opt)
  end
  halt();return "CANCELLED"
 end
-local function selectSurvival(root,s)
- local threat=danger(root);local candidates={}
- for _,point in ipairs(B.Points) do
-  local d=dist(root.Position,point);local key=("%d:%d"):format(math.floor(point.X/12),math.floor(point.Z/12))
-  if d>16 and d<75 and math.abs(point.Y-root.Position.Y)<9 and os.clock()>=(B.BadPoints[key] or 0) then
-   local score=threat and dist(point,threat.Position) or d
-   table.insert(candidates,{point=point,key=key,score=score+math.random()*6})
+local function selectEscape(root,s)
+ local threat=danger(root)
+ local floor=mapFloor(root.Position)
+ if not threat or not floor then return end
+ local candidates={}
+ for _,radius in ipairs({14,24}) do
+  for i=0,7 do
+   local angle=i*math.pi/4
+   local pos=root.Position+Vector3.new(math.cos(angle)*radius,0,math.sin(angle)*radius)
+   local surface=mapFloor(pos)
+   local safeDistance=(pos-threat.Position).Magnitude
+   local away=flat(root.Position-threat.Position)
+   local move=flat(pos-root.Position)
+   if surface and math.abs(surface-floor)<2 and safeDistance>threat.Distance+6 and (away.Magnitude<.1 or move.Unit:Dot(away.Unit)>.15) then
+    table.insert(candidates,{Point=pos,Score=safeDistance})
+   end
   end
  end
- table.sort(candidates,function(a,b) return a.score>b.score end)
- for i=1,math.min(8,#candidates) do
+ table.sort(candidates,function(a,b) return a.Score>b.Score end)
+ for i=1,math.min(#candidates,4) do
   if not live(s) then return end
-  local item=candidates[i]
-  if lineClear(root.Position,item.point,B.Coins) then return item.point,direct(root.Position,item.point),item.key end
-  if i<=3 then
-   local points=route(root.Position,item.point,s)
-   if points then return item.point,points,item.key end
-  end
-  B.BadPoints[item.key]=os.clock()+C.FailedPointTTL
+  local point=candidates[i].Point
+  if lineClear(root.Position,point,B.Coins) then return point,direct(root.Position,point) end
+  local points=route(root.Position,point,s)
+  if points then return point,points end
  end
 end
 -- Independent round / bag monitor
@@ -617,17 +668,10 @@ end)
    else
     local s=B.Serial
     if B.Mode=="SURVIVAL" then
-     if B.MovementMode=="FLY" then B.Status="Bag full - waiting for next round";task.wait(.6)
-     elseif #B.Points==0 then B.Status="Scanning survival points";task.wait(.6)
-     else
-      local target,points,key=selectSurvival(root,s)
-      if target and live(s) then
-       B.Status="Survival - moving";local ok,result=pcall(follow,points,target,s,{Survival=true})
-       if ok then log("SURVIVAL_END",result);if result=="REACHED" then B.Stats.Survival+=1 elseif result=="STUCK" or result=="TIMEOUT" then B.BadPoints[key]=os.clock()+C.FailedPointTTL end
-       else log("ERROR",result) end
-       clearVisual()
-      else B.Status="Survival - searching";task.wait(1) end
-     end
+     halt()
+     local weapon=equipWhenFull()
+     B.Status=weapon and ("Bag full - "..weapon.." equipped") or "Bag full - waiting"
+     task.wait(.6)
     elseif B.Mode=="COLLECT" then
      local coin,points,flightRoute=selectCoin(root,B.Coins,s)
      if coin and live(s) then
@@ -648,13 +692,25 @@ end)
        if result=="RETARGET" then
         if live(s) and coinOK(nextCoin,B.Coins) then B.PriorityCoin=nextCoin end
        elseif result=="REACHED" then B.Stats.Reached+=1;B.BadCoins[coin]=os.clock()+2
+       elseif result=="DANGER" then B.BadCoins[coin]=os.clock()+3
        elseif result=="HEIGHT_LIMIT" then B.BadCoins[coin]=os.clock()+3
        elseif result=="STUCK" or result=="TIMEOUT" then B.BadCoins[coin]=os.clock()+C.FailedCoinTTL end
       else halt();log("ERROR",result) end
       clearVisual()
      else
-      if B.Enabled then B.Status=B.MovementMode=="FLY" and "No safe flight route" or "Searching for snow tokens" end
-      task.wait(.6)
+      local threat=danger(root)
+      if live(s) and threat and threat.Distance<C.EvadeRadius then
+       local target,escapePoints=selectEscape(root,s)
+       if target and live(s) then
+        B.FlightExpectedY=nil;B.Status="Avoiding murderer";log("EVADE","Moving away")
+        local ok,result=pcall(follow,escapePoints,target,s,{Survival=true,Evade=true})
+        if ok then log("EVADE_END",result) else halt();log("ERROR",result) end
+        clearVisual()
+       else B.Status="Murderer nearby - waiting";task.wait(.45) end
+      else
+       if B.Enabled then B.Status=B.MovementMode=="FLY" and "No safe flight route" or "Searching for snow tokens" end
+       task.wait(.6)
+      end
      end
     else task.wait(.3) end
    end
@@ -664,13 +720,13 @@ end)
 end)
 task.spawn(function() while B.Alive do task.wait(15);save() end end)
 -- GUI
-local gui=Instance.new("ScreenGui");gui.Name="DriftV123";gui.ResetOnSpawn=false;gui.Parent=PG;B.Gui=gui
+local gui=Instance.new("ScreenGui");gui.Name="DriftV130";gui.ResetOnSpawn=false;gui.Parent=PG;B.Gui=gui
 local panel=Instance.new("Frame");panel.Size=UDim2.fromOffset(290,304);panel.Position=UDim2.new(.5,-145,.5,-152);panel.BackgroundColor3=Color3.fromRGB(23,27,39);panel.BorderSizePixel=0;panel.Active=true;panel.Parent=gui
 Instance.new("UICorner",panel).CornerRadius=UDim.new(0,10)
 local function label(t,y,size)
  local l=Instance.new("TextLabel");l.BackgroundTransparency=1;l.Size=UDim2.new(1,-20,0,24);l.Position=UDim2.fromOffset(10,y);l.Text=t;l.TextColor3=Color3.new(1,1,1);l.TextSize=size or 13;l.Font=Enum.Font.Gotham;l.Parent=panel;return l
 end
-local title=label("Drift V1.2.3",8,19);title.Font=Enum.Font.GothamBold
+local title=label("Drift V1.3.0",8,19);title.Font=Enum.Font.GothamBold
 local function button(t,y,color)
  local b=Instance.new("TextButton");b.Size=UDim2.new(1,-20,0,38);b.Position=UDim2.fromOffset(10,y);b.Text=t;b.TextColor3=Color3.new(1,1,1);b.TextSize=13;b.Font=Enum.Font.GothamBold;b.BackgroundColor3=color;b.Parent=panel;Instance.new("UICorner",b).CornerRadius=UDim.new(0,8);return b
 end
@@ -716,7 +772,7 @@ table.insert(B.Connections,saveButton.MouseButton1Click:Connect(function() log("
 task.spawn(function()
  while B.Alive do
   status.Text=B.Status
-  toggle.Text=not B.Enabled and "AUTO COLLECT: OFF" or (B.Mode=="SURVIVAL" and "SURVIVAL MODE: ON" or "AUTO COLLECT: ON")
+  toggle.Text=not B.Enabled and "AUTO COLLECT: OFF" or (B.Mode=="SURVIVAL" and "BAG FULL: WAITING" or "AUTO COLLECT: ON")
   toggle.BackgroundColor3=not B.Enabled and Color3.fromRGB(160,50,50) or (B.Mode=="SURVIVAL" and Color3.fromRGB(145,75,180) or Color3.fromRGB(35,145,80))
   movementButton.Text=B.MovementMode=="FLY" and "MODE: NON-LEGIT (FLIGHT)" or "MODE: LEGIT (WALK)"
   movementButton.BackgroundColor3=B.MovementMode=="FLY" and Color3.fromRGB(160,95,35) or Color3.fromRGB(45,95,150)
@@ -731,12 +787,12 @@ function B:Destroy()
  self.Alive=false;self.Enabled=false;self.Serial+=1;self.ScanSerial+=1;halt()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V1.2.3 stopped");save()
+ log("SHUTDOWN","V1.3.0 stopped");save()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V1.2.3 ready; starts OFF; steering priority Character+1")
-print("[Drift V1.2.3] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V1.2.3] Log:",fname)
+log("BOT_START","V1.3.0 ready; starts OFF; steering priority Character+1")
+print("[Drift V1.3.0] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V1.3.0] Log:",fname)
