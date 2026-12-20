@@ -1,4 +1,4 @@
--- Drift V2.0.0 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V2.0.1 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 local G = getgenv()
 if G.DriftFarm and type(G.DriftFarm.Destroy)=="function" then pcall(function() G.DriftFarm:Destroy() end) end
@@ -12,9 +12,9 @@ local UIS=game:GetService("UserInputService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
 local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyAltitudeTolerance=1.25,FlyFloorTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
-local B={Alive=true,Enabled=false,MovementMode="WALK",Flight=nil,ShowPath=true,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
+local B={Alive=true,Enabled=false,MovementMode="WALK",Flight=nil,ShowPath=true,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V200_"..os.time()..".txt"
+local fname="Drift/Movement_V201_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 -- Per-account preferences. Collection always starts disabled.
 local HttpService=game:GetService("HttpService")
@@ -30,10 +30,16 @@ local function loadSettings()
  for _,key in ipairs(settingsKeys) do if type(data[key])=="boolean" then B[key]=data[key] end end
  if data.MovementMode=="WALK" or data.MovementMode=="FLY" then B.MovementMode=data.MovementMode end
  if type(data.FlySpeed)=="number" then C.FlySpeed=math.clamp(data.FlySpeed,12,60) end
+ if type(data.ToggleKey)=="string" then
+  local valid,key=pcall(function() return Enum.KeyCode[data.ToggleKey] end)
+  if valid and key and key~=Enum.KeyCode.Unknown and key~=Enum.KeyCode.Escape then B.ToggleKey=data.ToggleKey end
+ end
+ if type(data.FloatX)=="number" then B.FloatX=math.clamp(data.FloatX,0,1) end
+ if type(data.FloatY)=="number" then B.FloatY=math.clamp(data.FloatY,0,1) end
 end
 local function saveSettings()
  if type(writefile)~="function" then return false end
- local data={MovementMode=B.MovementMode,FlySpeed=C.FlySpeed}
+ local data={MovementMode=B.MovementMode,FlySpeed=C.FlySpeed,ToggleKey=B.ToggleKey,FloatX=B.FloatX,FloatY=B.FloatY}
  for _,key in ipairs(settingsKeys) do data[key]=B[key] end
  return pcall(function() writefile(configPath,HttpService:JSONEncode(data)) end)
 end
@@ -42,7 +48,7 @@ local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.0.0]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.0.1]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -142,7 +148,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV200"
+local bindName="DriftSteerV201"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -158,7 +164,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV200Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV201Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath or B.LowPerformance then return end
@@ -888,7 +894,21 @@ local function buildGUI()
    AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
   round(b,8);return b
  end
- local gui=new("ScreenGui",PG,{Name="DriftV200",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=20})
+ local gui=new("ScreenGui",nil,{Name="DriftV201",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ -- Prefer the executor's overlay layer; ordinary PlayerGui remains a fallback.
+ local parent
+ if type(gethui)=="function" then
+  local ok,layer=pcall(gethui)
+  if ok and typeof(layer)=="Instance" then
+   local attached=pcall(function() gui.Parent=layer end)
+   if attached then parent=layer end
+  end
+ end
+ if not parent then
+  local ok=pcall(function() gui.Parent=game:GetService("CoreGui") end)
+  if ok then parent=gui.Parent end
+ end
+ if not parent then gui.Parent=PG end
  B.Gui=gui
  local panel=new("Frame",gui,{Size=UDim2.fromOffset(680,440),Position=UDim2.fromScale(.5,.5),AnchorPoint=Vector2.new(.5,.5),
   BackgroundColor3=theme.bg,BorderSizePixel=0,Active=true,ClipsDescendants=true})
@@ -900,7 +920,7 @@ local function buildGUI()
  emblem.TextXAlignment=Enum.TextXAlignment.Center
  local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
  logo.TextXAlignment=Enum.TextXAlignment.Center
- label(sidebar,"v2.0.0",20,405,125,22,12,theme.muted)
+ label(sidebar,"v2.0.1",20,405,125,22,12,theme.muted)
  local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
  local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
  title.Active=true;logo.Active=true;emblem.Active=true
@@ -1027,22 +1047,55 @@ local function buildGUI()
  local saveConfig=button(settings,"Save Settings",0,156,236,39,theme.surface);stroke(saveConfig)
  local saveLog=button(settings,"Save Log",248,156,236,39,theme.surface);stroke(saveLog)
  local fileStatus=label(settings,"Preferences are saved per Roblox account.",4,200,475,24,12,theme.muted)
- label(settings,"Right Shift  ·  Show / hide Drift",4,238,475,25,12,theme.muted)
+ local keybindButton=button(settings,"Toggle Key: "..B.ToggleKey,0,238,484,39,theme.surface);stroke(keybindButton)
+ local capturingKey=false
+ connect(keybindButton.MouseButton1Click,function()
+  capturingKey=not capturingKey
+  keybindButton.Text=capturingKey and "Press a key (Esc cancels)" or ("Toggle Key: "..B.ToggleKey)
+ end)
  connect(saveConfig.MouseButton1Click,function() fileStatus.Text=saveSettings() and "Settings saved." or "Settings storage unavailable.";log("MANUAL_CONFIG","Requested") end)
  connect(saveLog.MouseButton1Click,function() log("MANUAL_SAVE","Requested");save();fileStatus.Text=type(writefile)=="function" and "Movement log requested." or "Log storage unavailable." end)
  local floating=button(gui,"D",18,90,48,48,theme.accentDark)
+ floating.AnchorPoint=Vector2.new(.5,.5);floating.Position=UDim2.fromScale(B.FloatX,B.FloatY);floating.ZIndex=100
  floating.TextColor3=theme.accent;floating.TextSize=24;floating.Font=Enum.Font.GothamBlack;floating.Visible=false;stroke(floating)
- local function showWindow(value) panel.Visible=value;floating.Visible=not value end
+ local function screenDimensions()
+  local camera=WS.CurrentCamera
+  local v=gui.AbsoluteSize
+  if v.X<1 or v.Y<1 then v=camera and camera.ViewportSize or Vector2.new(800,600) end
+  return math.max(48,v.X),math.max(48,v.Y)
+ end
+ local function clampFloat()
+  local w,h=screenDimensions()
+  B.FloatX=math.clamp(B.FloatX,24/w,1-24/w)
+  B.FloatY=math.clamp(B.FloatY,24/h,1-24/h)
+  floating.Position=UDim2.fromScale(B.FloatX,B.FloatY)
+ end
+ local function showWindow(value)
+  panel.Visible=value;floating.Visible=not value
+  if not value then capturingKey=false;keybindButton.Text="Toggle Key: "..B.ToggleKey;clampFloat() end
+ end
  connect(minimize.MouseButton1Click,function() showWindow(false) end)
- connect(floating.MouseButton1Click,function() showWindow(true) end)
  local drag,start,origin=false,nil,nil
+ local floatDragging,floatMoved,floatStart,floatOrigin=false,false,nil,nil
  local function dragStart(input)
   if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then drag=true;start=input.Position;origin=panel.Position end
  end
+ connect(floating.InputBegan,function(input)
+  if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+   floatDragging=true;floatMoved=false;floatStart=input.Position;floatOrigin=Vector2.new(B.FloatX,B.FloatY)
+  end
+ end)
  connect(title.InputBegan,dragStart);connect(logo.InputBegan,dragStart);connect(emblem.InputBegan,dragStart)
  connect(UIS.InputChanged,function(input)
   if input.UserInputType~=Enum.UserInputType.MouseMovement and input.UserInputType~=Enum.UserInputType.Touch then return end
-  if sliding then setSpeed(input.Position.X)
+  if floatDragging then
+   local d=input.Position-floatStart
+   if d.Magnitude>5 then floatMoved=true end
+   if floatMoved then
+    local w,h=screenDimensions()
+    B.FloatX=floatOrigin.X+d.X/w;B.FloatY=floatOrigin.Y+d.Y/h;clampFloat()
+   end
+  elseif sliding then setSpeed(input.Position.X)
   elseif drag then
    local d=input.Position-start;panel.Position=UDim2.new(origin.X.Scale,origin.X.Offset+d.X,origin.Y.Scale,origin.Y.Offset+d.Y)
   end
@@ -1050,11 +1103,21 @@ local function buildGUI()
  connect(UIS.InputEnded,function(input)
   if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
    drag=false
+   if floatDragging then
+    floatDragging=false
+    if floatMoved then saveSettings() else showWindow(true) end
+   end
    if sliding then sliding=false;saveSettings();log("FLIGHT_SPEED",C.FlySpeed) end
   end
  end)
  connect(UIS.InputBegan,function(input,processed)
-  if not processed and input.KeyCode==Enum.KeyCode.RightShift and not UIS:GetFocusedTextBox() then showWindow(not panel.Visible) end
+  if capturingKey and input.UserInputType==Enum.UserInputType.Keyboard then
+   if input.KeyCode~=Enum.KeyCode.Escape and input.KeyCode~=Enum.KeyCode.Unknown then
+    B.ToggleKey=input.KeyCode.Name;saveSettings();log("GUI_KEYBIND",B.ToggleKey)
+   end
+   capturingKey=false;keybindButton.Text="Toggle Key: "..B.ToggleKey;return
+  end
+  if not processed and input.KeyCode.Name==B.ToggleKey and not UIS:GetFocusedTextBox() then showWindow(not panel.Visible) end
  end)
  local function refresh()
   local camera=WS.CurrentCamera
@@ -1091,13 +1154,13 @@ function B:Destroy()
  self.Alive=false;self.Enabled=false;self.Serial+=1;self.ScanSerial+=1;halt()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V2.0.0 stopped");save();saveSettings()
+ log("SHUTDOWN","V2.0.1 stopped");save();saveSettings()
  clearRoleESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V2.0.0 ready; starts OFF; steering priority Character+1")
-print("[Drift V2.0.0] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V2.0.0] Log:",fname)
+log("BOT_START","V2.0.1 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.0.1] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.0.1] Log:",fname)
