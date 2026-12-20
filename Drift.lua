@@ -1,4 +1,4 @@
--- Drift V2.3.3 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V2.3.4 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 local G = getgenv()
 -- The integrated noclip replaces the standalone FisherNoclipMini controller (credit @ItzOnlyFisher).
@@ -16,7 +16,7 @@ local PG=P:WaitForChild("PlayerGui")
 local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyAltitudeTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
 local B={Alive=true,Enabled=false,AutoVote=false,MultiVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V233_"..os.time()..".txt"
+local fname="Drift/Movement_V234_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 -- Per-account preferences. Collection always starts disabled.
 local HttpService=game:GetService("HttpService")
@@ -65,11 +65,12 @@ local function saveSettings()
  return pcall(function() writefile(configPath,HttpService:JSONEncode(data)) end)
 end
 loadSettings()
+if B.MultiVote then B.AutoVote=true end
 local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.3.3]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.3.4]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -226,7 +227,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV233"
+local bindName="DriftSteerV234"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -242,7 +243,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV233Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV234Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath or B.LowPerformance then return end
@@ -998,8 +999,24 @@ local function nearVoteArea(option)
  local _,root=character()
  return root and option.Pad:IsDescendantOf(WS) and (root.Position-option.Pad.Position).Magnitude<=120 and math.abs(root.Position.Y-option.Pad.Position.Y)<=35
 end
+local function lobbyVoteArea(option)
+ if nearVoteArea(option) then return true end
+ local _,root=character()
+ local lobby=WS:FindFirstChild("Lobby")
+ if not root or not lobby or not option.Pad:IsDescendantOf(lobby) then return false end
+ if lobby:IsA("Model") then
+  local ok,box,size=pcall(function() return lobby:GetBoundingBox() end)
+  if ok then
+   local p=box:PointToObjectSpace(root.Position)
+   if math.abs(p.X)<=size.X/2+8 and math.abs(p.Y)<=size.Y/2+8 and math.abs(p.Z)<=size.Z/2+8 then return true end
+  end
+ end
+ -- A dead character in the lobby may spawn outside the old walking range.
+ return P:GetAttribute("Alive")==false and (root.Position-option.Pad.Position).Magnitude<=300 and math.abs(root.Position.Y-option.Pad.Position.Y)<=70
+end
 local function voteStillOpen(option)
- return B.Alive and B.AutoVote and nearVoteArea(option) and option.Gui.Enabled and option.Label.Visible and trim(option.Label.Text)==option.Name
+ local eligible=B.MultiVote and lobbyVoteArea(option) or nearVoteArea(option)
+ return B.Alive and B.AutoVote and eligible and option.Gui.Enabled and option.Label.Visible and trim(option.Label.Text)==option.Name
 end
 local function walkVote(option)
  local h,r,ch=character()
@@ -1038,7 +1055,7 @@ end
 local function repeatVote(option)
  local total=0
  local initial=voteOptions()
- if #initial~=3 then return total end
+ if #initial~=3 then return total,"Voting not open" end
  local function sameSlate()
   local current=voteOptions()
   if #current~=3 then return false end
@@ -1047,45 +1064,67 @@ local function repeatVote(option)
   end
   return true
  end
- while B.MultiVote and voteStillOpen(option) and not B.Round and sameSlate() do
+ local function active()
+  return B.Alive and B.AutoVote and B.MultiVote and sameSlate()
+ end
+ while active() do
+  if not lobbyVoteArea(option) then return total,"Not in lobby" end
   local h,r,ch=character()
-  if not h or not r then break end
+  if not h or not r then return total,"Waiting for character" end
+  if B.ManualNoclip then setManualNoclip(false) end
+  halt()
   local before=tonumber(option.VotesLabel.Text:match("(%d+)")) or 0
   local pad=option.Pad
-  r.CFrame=pad.CFrame*CFrame.new(0,pad.Size.Y/2+math.clamp(h.HipHeight+r.Size.Y/2,2,4)+.15,0)
+  B.VoteStatus="Teleporting to "..option.Name;B.Status=B.VoteStatus
+  log("VOTE_TELEPORT",option.Name)
+  local height=pad.Size.Y/2+math.clamp(h.HipHeight+r.Size.Y/2,2,4)
+  -- Approach the pad from above, then land with normal collisions.
+  r.CFrame=pad.CFrame*CFrame.new(0,height+1.5,0)
   r.AssemblyLinearVelocity=Vector3.zero
-  local deadline=os.clock()+2
+  task.wait(.15)
+  if not active() or not lobbyVoteArea(option) or P.Character~=ch then return total,"Voting closed" end
+  r.CFrame=pad.CFrame*CFrame.new(0,height,0)
+  r.AssemblyLinearVelocity=Vector3.zero
+  local deadline=os.clock()+3
   local registered=false
   repeat
    task.wait(.1)
-   if not B.MultiVote or not voteStillOpen(option) or P.Character~=ch or B.Round or not sameSlate() then return total end
+   if not active() or not lobbyVoteArea(option) or P.Character~=ch then return total,"Voting closed" end
    local count=tonumber(option.VotesLabel.Text:match("(%d+)")) or 0
    registered=count>before
   until registered or os.clock()>=deadline
-  if not registered then B.VoteStatus="Vote not confirmed";break end
+  if not registered then log("VOTE_NO_INCREMENT",option.Name);return total,"Pad reached; no vote increase" end
   total+=1
-  log("MULTI_VOTE",option.Name.." confirmed "..total)
-  B.VoteStatus=("Multi Vote: %s (%d)"):format(option.Name,total);B.Status=B.VoteStatus
-  if not B.MultiVote or not voteStillOpen(option) or B.Round or not sameSlate() then break end
+  log("MULTI_VOTE",option.Name.." counter increased "..total)
+  if not active() or not lobbyVoteArea(option) then return total,"Voting closed" end
+  B.VoteStatus="Resetting after vote "..total;B.Status=B.VoteStatus
+  log("VOTE_RESET",option.Name)
   h.Health=0
+  task.wait(.2)
+  if active() and P.Character==ch and h.Health>0 and lobbyVoteArea(option) then ch:BreakJoints() end
   local respawnDeadline=os.clock()+12
   local respawned=false
   repeat
-   task.wait(.15)
-   if not B.Alive or not B.AutoVote or not B.MultiVote or B.Round or not sameSlate() then return total end
+   task.wait(.1)
+   if not active() then return total,"Voting closed" end
    local newHumanoid,_,newCharacter=character()
    respawned=newHumanoid~=nil and newCharacter~=ch
   until respawned or os.clock()>=respawnDeadline
-  if not respawned then B.VoteStatus="Reset not confirmed";break end
+  if not respawned then log("VOTE_RESET_TIMEOUT",option.Name);return total,"Reset not confirmed" end
  end
- return total
+ return total,"Voting ended"
 end
 task.spawn(function()
  local lastSlate=nil
  local attempts=0
  local chosen=nil
  local voted=false
+ local lastMulti=B.MultiVote
+ local lastAuto=B.AutoVote
  while B.Alive do
+  if lastMulti~=B.MultiVote or lastAuto~=B.AutoVote then
+   lastMulti=B.MultiVote;lastAuto=B.AutoVote;attempts=0;chosen=nil;voted=false
+  end
   local options=voteOptions()
   local learned=false
   for _,option in ipairs(options) do
@@ -1096,7 +1135,9 @@ task.spawn(function()
   end
   if learned then saveSettings() end
   local nearby=false
-  for _,option in ipairs(options) do if nearVoteArea(option) then nearby=true;break end end
+  for _,option in ipairs(options) do
+   if (B.MultiVote and lobbyVoteArea(option)) or nearVoteArea(option) then nearby=true;break end
+  end
   if inRound(P) and not nearby then
    lastSlate=nil;attempts=0;chosen=nil;voted=false;B.VoteOptions={};B.VoteStatus="Waiting for round to end"
   else
@@ -1110,11 +1151,11 @@ task.spawn(function()
       attempts+=1;B.Serial+=1;halt();B.VoteBusy=true;B.VoteStatus="Voting for "..chosen.Name;B.Status=B.VoteStatus
       log("MAP_VOTE_TARGET",chosen.Name)
       local multi=B.MultiVote
-      local ok,reached=pcall(multi and repeatVote or walkVote,chosen)
+      local ok,reached,reason=pcall(multi and repeatVote or walkVote,chosen)
       halt();B.VoteBusy=false
       if multi then
-       voted=true
-       if ok then B.VoteStatus=("Multi Vote ended: %d confirmed"):format(reached or 0)
+       voted=(ok and type(reached)=="number" and reached>0) or attempts>=2
+       if ok then B.VoteStatus=("%s (%d)"):format(reason or "Multi Vote ended",reached or 0)
        else B.VoteStatus="Multi Vote error";log("ERROR","Multi Vote: "..tostring(reached)) end
        B.Status=B.VoteStatus
       elseif ok and reached then
@@ -1126,7 +1167,7 @@ task.spawn(function()
      end
     elseif not B.AutoVote then B.VoteStatus="Auto Vote disabled" end
    else
-    lastSlate=nil;attempts=0;chosen=nil;voted=false;B.VoteStatus="Waiting for voting"
+    lastSlate=nil;attempts=0;chosen=nil;voted=false;B.VoteStatus=B.AutoVote and #options==3 and "Waiting: outside lobby area" or "Waiting for voting"
    end
   end
   task.wait(.9)
@@ -1221,7 +1262,7 @@ local function buildGUI()
    AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
   round(b,8);return b
  end
- local gui=new("ScreenGui",nil,{Name="DriftV233",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ local gui=new("ScreenGui",nil,{Name="DriftV234",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
  -- Prefer the executor's overlay layer; ordinary PlayerGui remains a fallback.
  local parent
  if type(gethui)=="function" then
@@ -1247,7 +1288,7 @@ local function buildGUI()
  emblem.TextXAlignment=Enum.TextXAlignment.Center
  local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
  logo.TextXAlignment=Enum.TextXAlignment.Center
- label(sidebar,"v2.3.3",20,405,125,22,12,theme.muted)
+ label(sidebar,"v2.3.4",20,405,125,22,12,theme.muted)
  local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
  local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
  title.Active=true;logo.Active=true;emblem.Active=true
@@ -1387,8 +1428,12 @@ local function buildGUI()
  playerSlider(260,"Jump Power","JumpPower","JumpOverride",0,150)
  local afkStatus=label(player,"Anti-AFK status: waiting for idle event",4,330,475,27,12,theme.muted)
  local voting=pages.Voting
- setting(voting,0,"Auto Map Vote","AutoVote",function(value) if not value and B.VoteBusy then halt() end end)
- setting(voting,49,"Multi Vote (reset and repeat)","MultiVote")
+ setting(voting,0,"Auto Map Vote","AutoVote",function(value)
+  if not value then B.MultiVote=false;if B.VoteBusy then halt() end end
+ end)
+ setting(voting,49,"Multi Vote (reset and repeat)","MultiVote",function(value)
+  if value then B.AutoVote=true end
+ end)
  label(voting,"Preferred maps (comma-separated)",4,96,475,20,13,theme.muted)
  local mapInput=new("TextBox",voting,{Position=UDim2.fromOffset(0,118),Size=UDim2.fromOffset(484,32),BackgroundColor3=theme.surface,BorderSizePixel=0,Text=B.PreferredMaps,PlaceholderText="Office 3, Train Station, House 2",PlaceholderColor3=theme.muted,TextColor3=theme.white,TextSize=13,Font=Enum.Font.GothamMedium,TextXAlignment=Enum.TextXAlignment.Left,ClearTextOnFocus=false})
  round(mapInput,8);stroke(mapInput);new("UIPadding",mapInput,{PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -1596,13 +1641,13 @@ function B:Destroy()
  self.Alive=false;self.Enabled=false;self.Serial+=1;self.ScanSerial+=1;setManualNoclip(false);halt();restoreCharacterCollisions();restorePlayerOverrides()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V2.3.3 stopped");save();saveSettings()
+ log("SHUTDOWN","V2.3.4 stopped");save();saveSettings()
  clearRoleESP();clearGunESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V2.3.3 ready; starts OFF; steering priority Character+1")
-print("[Drift V2.3.3] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V2.3.3] Log:",fname)
+log("BOT_START","V2.3.4 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.3.4] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.3.4] Log:",fname)
