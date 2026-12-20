@@ -1,4 +1,4 @@
--- Drift V2.3.5 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V2.3.6 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 local G = getgenv()
 -- The integrated noclip replaces the standalone FisherNoclipMini controller (credit @ItzOnlyFisher).
@@ -16,7 +16,7 @@ local PG=P:WaitForChild("PlayerGui")
 local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyAltitudeTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
 local B={Alive=true,Enabled=false,AutoVote=false,MultiVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V235_"..os.time()..".txt"
+local fname="Drift/Movement_V236_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 -- Per-account preferences. Collection always starts disabled.
 local HttpService=game:GetService("HttpService")
@@ -70,7 +70,7 @@ local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.3.5]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.3.6]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -170,7 +170,10 @@ local function inRound(player)
  local role=roleOf(player)
  return role~="dead" and role~="lobby" and role~="spectator"
 end
-local function live(s) return B.Alive and B.Enabled and B.Serial==s and inRound(P) end
+local roundUIActive
+local function live(s)
+ return B.Alive and B.Enabled and B.Serial==s and B.Round and B.Coins~=nil and not B.VoteBusy and roundUIActive~=nil and roundUIActive()
+end
 -- Shared collision tracking prevents manual noclip and flight from restoring
 -- each other's saved collision states prematurely.
 local collisionState
@@ -252,7 +255,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV235"
+local bindName="DriftSteerV236"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -269,7 +272,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV235Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV236Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath or B.LowPerformance then return end
@@ -295,12 +298,22 @@ local function actuallyVisible(obj)
  end
  return node==PG
 end
-local function bag()
+local function snowBag()
  local main=PG:FindFirstChild("MainGUI")
  local gameUI=main and main:FindFirstChild("Game")
  local bags=gameUI and gameUI:FindFirstChild("CoinBags")
  local holder=bags and bags:FindFirstChild("Container")
- local snow=holder and holder:FindFirstChild("SnowToken")
+ return holder and holder:FindFirstChild("SnowToken")
+end
+roundUIActive=function()
+ if not inRound(P) then return false end
+ local role=roleOf(P)
+ if role=="dead" or role=="lobby" or role=="spectator" then return false end
+ local snow=snowBag()
+ return snow~=nil and actuallyVisible(snow)
+end
+local function bag()
+ local snow=snowBag()
  if not snow then return false,nil,"SnowToken UI missing" end
  if not actuallyVisible(snow) then return false,nil,"SnowToken UI hidden" end
  local frame=snow:FindFirstChild("CurrencyFrame")
@@ -322,12 +335,19 @@ end
 local function coinOK(coin,holder)
  return coin and coin:IsA("BasePart") and coin.Name=="Coin_Server" and coin.Parent==holder and coin:IsDescendantOf(WS)
 end
+local function insideMap(map,root)
+ if not map or not root or not map:IsDescendantOf(WS) then return false end
+ local ok,box,size=pcall(function() return map:GetBoundingBox() end)
+ if not ok then return false end
+ local p=box:PointToObjectSpace(root.Position)
+ return math.abs(p.X)<=size.X/2+6 and math.abs(p.Y)<=size.Y/2+6 and math.abs(p.Z)<=size.Z/2+6
+end
 local function findMap(root)
  local chosen,holder,best=nil,nil,math.huge
  for _,m in ipairs(WS:GetChildren()) do
   if m:IsA("Model") then
    local co=m:FindFirstChild("CoinContainer")
-   if co then
+   if co and co~=B.EndedHolder and insideMap(m,root) then
     local score=0
     for _,coin in ipairs(co:GetChildren()) do
      if coinOK(coin,co) then score=math.min(score==0 and math.huge or score,(coin.Position-root.Position).Magnitude) end
@@ -342,17 +362,39 @@ local function resetRound(reason)
  B.Serial+=1;halt();B.Full=false;B.FullCount=nil;B.Count=nil;B.KnownMurderer=nil;B.Danger=nil;B.LastDangerCheck=0;B.LastEquipTry=0;B.FlightExpectedY=nil;B.FlightRecoveryUntil=nil;B.PriorityCoin=nil;B.LastSwitch=0;B.BadCoins={};B.BadPoints={};B.Points={};B.Scanned=nil;B.ScanSerial+=1;B.Scanning=false;clearVisual();B.Stats.Resets+=1
  B.Mode=B.Enabled and "COLLECT" or "IDLE";B.Status="New round";log("ROUND_RESET",reason)
 end
+-- Latch the finished container until it is removed or a genuine map re-entry
+-- occurs. A leftover map model alone must never restart the farm.
+local function endRound(reason)
+ if not B.Round and not B.Coins then return end
+ B.EndedHolder=B.Coins;B.EndedMap=B.Map;B.EndedLeftMap=false
+ B.Round=false;B.Map=nil;B.Coins=nil;B.MissingAt=nil
+ if B.ManualNoclip then setManualNoclip(false) end
+ resetRound(reason)
+ B.Mode="IDLE";B.Status="Waiting for next round"
+ log("ROUND_ENDED",reason);save()
+end
 table.insert(B.Connections,P:GetAttributeChangedSignal("Alive"):Connect(function()
- if not inRound(P) then
-  B.Round=false;B.Map=nil;B.Coins=nil
-  resetRound("Alive=false")
-  B.Status="Waiting for next round"
-  log("ROLE_STATE","Alive=false")
- elseif B.Enabled then
-  B.Status="Waiting for map"
-  log("ROLE_STATE","Alive=true role="..tostring(roleOf(P)))
- end
+ if not inRound(P) then endRound("Alive=false")
+ elseif B.Enabled then B.Status="Waiting for map" end
 end))
+table.insert(B.Connections,P:GetAttributeChangedSignal("Role"):Connect(function()
+ local role=roleOf(P)
+ if role=="dead" or role=="lobby" or role=="spectator" then endRound("Role="..role) end
+end))
+-- These outcome tokens were observed in MM2's normal round-result log output.
+-- Require the boolean + role + outcome format, not arbitrary text containing a token.
+local resultReasons={MurdererDied=true,MurdererWin=true,MurdererLeft=true}
+local resultRoles={innocent=true,sheriff=true,hero=true,murderer=true}
+local connected,resultConnection=pcall(function()
+ return game:GetService("LogService").MessageOut:Connect(function(message)
+  if not B.Alive or not B.Round then return end
+  local won,role,reason=tostring(message):match("^%s*(%a+)%s+(%a+)%s+(%a+)")
+  if (won=="true" or won=="false") and role and resultRoles[role:lower()] and resultReasons[reason] then
+   endRound("Result: "..reason)
+  end
+ end)
+end)
+if connected then table.insert(B.Connections,resultConnection) else log("ROUND_MONITOR","Result log unavailable") end
 local function lineClear(a,b,holder)
  if math.abs(a.Y-b.Y)>3.5 then return false end
  local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude
@@ -799,36 +841,49 @@ end
 -- Independent round / bag monitor
  task.spawn(function()
  local lastHolder=nil;local lastBag=0;local lastMap=0;local lowSamples=0
+ local visibleSince=nil
  while B.Alive do
-  if B.Enabled and inRound(P) and not B.VoteBusy then
-   local _,root=character()
-   if root then
-    if os.clock()-lastMap>.7 then
-     lastMap=os.clock()
-     local map,holder=findMap(root)
-     if holder then
-      B.MissingAt=nil
-      if not B.Round or lastHolder~=holder then
-       B.Round=true;lastHolder=holder;B.Map=map;B.Coins=holder;lowSamples=0;resetRound("Map entered "..map.Name)
-      else B.Map=map;B.Coins=holder end
-      if not B.LowPerformance then scanMap(root,holder) end
-     elseif B.Round then
-      B.MissingAt=B.MissingAt or os.clock()
-      if os.clock()-B.MissingAt>C.MapGrace then
-       B.Round=false;B.Map=nil;B.Coins=nil;lastHolder=nil;resetRound("Map ended");B.Status="Waiting for round"
-      end
-     end
+  local _,root=character()
+  local phase=roundUIActive()
+  if not phase then
+   visibleSince=nil
+   if B.Round then endRound("Active round UI closed") end
+  elseif not visibleSince then visibleSince=os.clock() end
+  if B.EndedHolder then
+   if not B.EndedHolder:IsDescendantOf(WS) then
+    B.EndedHolder=nil;B.EndedMap=nil;B.EndedLeftMap=false
+   elseif root and not insideMap(B.EndedMap,root) then
+    B.EndedLeftMap=true
+   elseif root and B.EndedLeftMap and phase and visibleSince and os.clock()-visibleSince>=.75 and insideMap(B.EndedMap,root) then
+    -- Some maps may reuse their instance; require actual departure and re-entry.
+    B.EndedHolder=nil;B.EndedMap=nil;B.EndedLeftMap=false
+   end
+  end
+  if B.Enabled and phase and root and not B.VoteBusy then
+   if B.Round and not insideMap(B.Map,root) then endRound("Character left round map") end
+   if os.clock()-lastMap>.7 and visibleSince and os.clock()-visibleSince>=.75 then
+    lastMap=os.clock()
+    local map,holder=findMap(root)
+    if holder then
+     B.MissingAt=nil
+     if not B.Round or lastHolder~=holder then
+      B.Round=true;lastHolder=holder;B.Map=map;B.Coins=holder;lowSamples=0;resetRound("Map entered "..map.Name)
+     else B.Map=map;B.Coins=holder end
+     if not B.LowPerformance then scanMap(root,holder) end
+    elseif B.Round then
+     B.MissingAt=B.MissingAt or os.clock()
+     if os.clock()-B.MissingAt>C.MapGrace then endRound("Map ended");lastHolder=nil end
     end
-    if os.clock()-lastBag>.4 then
-     lastBag=os.clock();local full,count,info=bag();B.BagInfo=info
-     if count~=nil then B.Count=count end
-     if B.Round and full and not B.Full then
-      B.Full=true;B.FullCount=count;mode("SURVIVAL","Bag full "..info);B.Status="Survival";if B.ManualNoclip then setManualNoclip(false) end;log("BAG_FULL",info);save()
-     elseif B.Round and B.Full and not full and count~=nil and (count==0 or (B.FullCount~=nil and count<B.FullCount)) then
-      lowSamples+=1
-      if lowSamples>=4 then resetRound("Bag counter reset");lowSamples=0 end
-     else lowSamples=0 end
-    end
+   end
+   if os.clock()-lastBag>.4 then
+    lastBag=os.clock();local full,count,info=bag();B.BagInfo=info
+    if count~=nil then B.Count=count end
+    if B.Round and full and not B.Full then
+     B.Full=true;B.FullCount=count;mode("SURVIVAL","Bag full "..info);B.Status="Survival";if B.ManualNoclip then setManualNoclip(false) end;log("BAG_FULL",info);save()
+    elseif B.Round and B.Full and not full and count~=nil and (count==0 or (B.FullCount~=nil and count<B.FullCount)) then
+     lowSamples+=1
+     if lowSamples>=4 then endRound("Bag counter reset after full");lowSamples=0 end
+    else lowSamples=0 end
    end
   end
   task.wait(.2)
@@ -839,11 +894,11 @@ end)
  while B.Alive do
   if B.VoteBusy then task.wait(.2)
   elseif not B.Enabled then task.wait(.4)
-  elseif not inRound(P) then halt();B.Status="Waiting for next round";task.wait(.6)
+  elseif not roundUIActive() then halt();B.Status="Waiting for next round";task.wait(.3)
   else
    local _,root=character()
    if not root then B.Status="Waiting for character";task.wait(.6)
-   elseif not B.Round or not B.Coins then B.Status="Waiting for round";task.wait(.5)
+   elseif not B.Round or not B.Coins then B.Status="Waiting for next round";task.wait(.3)
    else
     local s=B.Serial
     if B.Mode=="SURVIVAL" then
@@ -1295,7 +1350,7 @@ local function buildGUI()
    AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
   round(b,8);return b
  end
- local gui=new("ScreenGui",nil,{Name="DriftV235",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ local gui=new("ScreenGui",nil,{Name="DriftV236",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
  -- Prefer the executor's overlay layer; ordinary PlayerGui remains a fallback.
  local parent
  if type(gethui)=="function" then
@@ -1321,7 +1376,7 @@ local function buildGUI()
  emblem.TextXAlignment=Enum.TextXAlignment.Center
  local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
  logo.TextXAlignment=Enum.TextXAlignment.Center
- label(sidebar,"v2.3.5",20,405,125,22,12,theme.muted)
+ label(sidebar,"v2.3.6",20,405,125,22,12,theme.muted)
  local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
  local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
  title.Active=true;logo.Active=true;emblem.Active=true
@@ -1678,13 +1733,13 @@ function B:Destroy()
  self.Alive=false;self.Enabled=false;self.Serial+=1;self.ScanSerial+=1;setManualNoclip(false);halt();restoreCharacterCollisions();restorePlayerOverrides()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V2.3.5 stopped");save();saveSettings()
+ log("SHUTDOWN","V2.3.6 stopped");save();saveSettings()
  clearRoleESP();clearGunESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V2.3.5 ready; starts OFF; steering priority Character+1")
-print("[Drift V2.3.5] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V2.3.5] Log:",fname)
+log("BOT_START","V2.3.6 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.3.6] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.3.6] Log:",fname)
