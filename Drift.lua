@@ -1,4 +1,4 @@
--- Drift V2.5.1 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V2.5.2 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 -- Only run in the official MM2 main place, including its private servers.
 if game.PlaceId~=142823291 then
@@ -20,9 +20,9 @@ local CAS=game:GetService("ContextActionService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
 local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyStallSeconds=1.35,FlyProgress=.55,FlyArrivalRadius=.65,FlyArrivalWait=.65,FlyAltitudeTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,PathComputeTimeout=3,PickupWait=.65,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
-local B={Alive=true,Enabled=false,AutoVote=false,MultiVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",PreviewKey="X",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
+local B={Alive=true,Enabled=false,AutoVote=false,MultiVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",PreviewKey="X",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,CrosshairEnabled=false,CrosshairMode="Center",CrosshairColor="White",CrosshairSize=8,CrosshairGap=4,FovOverride=false,CombatFov=70,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V251_"..os.time()..".txt"
+local fname="Drift/Movement_V252_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 -- Per-account preferences. Collection always starts disabled.
 local HttpService=game:GetService("HttpService")
@@ -35,7 +35,7 @@ local function knownMapList()
  table.sort(list,function(a,b) return a:lower()<b:lower() end)
  return list
 end
-local settingsKeys={"AutoVote","MultiVote","ShowPath","GunESP","AutoGrabGun","RoleESP","ShowNames","ShowHighlights","AvoidMurderer","EquipFull","LowPerformance","AntiAFK","AntiFling","WalkOverride","JumpOverride"}
+local settingsKeys={"AutoVote","MultiVote","ShowPath","GunESP","AutoGrabGun","RoleESP","ShowNames","ShowHighlights","AvoidMurderer","EquipFull","LowPerformance","AntiAFK","AntiFling","WalkOverride","JumpOverride","CrosshairEnabled","FovOverride"}
 local function loadSettings()
  if type(readfile)~="function" then return end
  local ok,data=pcall(function()
@@ -56,6 +56,11 @@ local function loadSettings()
   if valid and key and key~=Enum.KeyCode.Unknown and key~=Enum.KeyCode.Escape and data.NoclipKey~=B.ToggleKey then B.NoclipKey=data.NoclipKey end
  end
  if type(data.WalkSpeed)=="number" then B.WalkSpeed=math.floor(math.clamp(data.WalkSpeed,8,80)+.5) end
+ if data.CrosshairMode=="Center" or data.CrosshairMode=="Cursor" then B.CrosshairMode=data.CrosshairMode end
+ if type(data.CrosshairColor)=="string" and ({White=true,Green=true,Cyan=true,Red=true,Yellow=true})[data.CrosshairColor] then B.CrosshairColor=data.CrosshairColor end
+ if type(data.CrosshairSize)=="number" then B.CrosshairSize=math.floor(math.clamp(data.CrosshairSize,3,20)+.5) end
+ if type(data.CrosshairGap)=="number" then B.CrosshairGap=math.floor(math.clamp(data.CrosshairGap,0,15)+.5) end
+ if type(data.CombatFov)=="number" then B.CombatFov=math.floor(math.clamp(data.CombatFov,50,100)+.5) end
  if type(data.PreferredMaps)=="string" then B.PreferredMaps=data.PreferredMaps:sub(1,250) end
  if type(data.KnownMaps)=="table" then
   for i,name in ipairs(data.KnownMaps) do if i<=200 and type(name)=="string" and #name>0 and #name<=80 then B.KnownMaps[name:lower()]=name end end
@@ -74,7 +79,7 @@ local function loadSettings()
 end
 local function saveSettings()
  if type(writefile)~="function" then return false end
- local data={MovementMode=B.MovementMode,FlySpeed=C.FlySpeed,ToggleKey=B.ToggleKey,NoclipKey=B.NoclipKey,PreviewKey=B.PreviewKey,WalkSpeed=B.WalkSpeed,JumpPower=B.JumpPower,PreferredMaps=B.PreferredMaps,KnownMaps=knownMapList(),FloatX=B.FloatX,FloatY=B.FloatY}
+ local data={MovementMode=B.MovementMode,FlySpeed=C.FlySpeed,ToggleKey=B.ToggleKey,NoclipKey=B.NoclipKey,PreviewKey=B.PreviewKey,WalkSpeed=B.WalkSpeed,JumpPower=B.JumpPower,CrosshairMode=B.CrosshairMode,CrosshairColor=B.CrosshairColor,CrosshairSize=B.CrosshairSize,CrosshairGap=B.CrosshairGap,CombatFov=B.CombatFov,PreferredMaps=B.PreferredMaps,KnownMaps=knownMapList(),FloatX=B.FloatX,FloatY=B.FloatY}
  for _,key in ipairs(settingsKeys) do data[key]=B[key] end
  return pcall(function() writefile(configPath,HttpService:JSONEncode(data)) end)
 end
@@ -84,7 +89,7 @@ local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.5.1]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.5.2]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -290,7 +295,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV251"
+local bindName="DriftSteerV252"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -307,7 +312,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV251Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV252Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath or B.LowPerformance then return end
@@ -1606,7 +1611,7 @@ local function buildGUI()
    AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
   round(b,8);return b
  end
- local gui=new("ScreenGui",nil,{Name="DriftV251",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ local gui=new("ScreenGui",nil,{Name="DriftV252",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
  -- Prefer the executor's overlay layer; ordinary PlayerGui remains a fallback.
  local parent
  if type(gethui)=="function" then
@@ -1632,7 +1637,7 @@ local function buildGUI()
  emblem.TextXAlignment=Enum.TextXAlignment.Center
  local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
  logo.TextXAlignment=Enum.TextXAlignment.Center
- label(sidebar,"v2.5.1",20,405,125,22,12,theme.muted)
+ label(sidebar,"v2.5.2",20,405,125,22,12,theme.muted)
  local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
  local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
  title.Active=true;logo.Active=true;emblem.Active=true
@@ -1645,8 +1650,8 @@ local function buildGUI()
  local footerText=label(footer,"Ready",30,0,438,40,13,theme.muted)
  local pages,navs,switches={},{},{}
  local activeTab="Farm"
- for i,name in ipairs({"Farm","Visuals","Player","Target","Voting","Premium","Settings"}) do
-  local nav=button(sidebar,name,12,107+(i-1)*41,136,35,theme.side)
+ for i,name in ipairs({"Farm","Visuals","Player","Target","Combat","Voting","Premium","Settings"}) do
+  local nav=button(sidebar,name,12,102+(i-1)*37,136,32,theme.side)
   nav.TextXAlignment=Enum.TextXAlignment.Left
   new("UIPadding",nav,{PaddingLeft=UDim.new(0,16)})
   navs[name]=nav
@@ -1982,6 +1987,87 @@ local function buildGUI()
  end
  connect(browseMaps.MouseButton1Click,function() mapPicker.Visible=true;redrawPicker() end)
  connect(backButton.MouseButton1Click,function() mapPicker.Visible=false end)
+ -- Manual aiming tools: visual overlays only. No targeting, remote calls or firing.
+ local combat=pages.Combat
+ local crosshairGui=new("ScreenGui",gui.Parent,{Name="DriftManualCrosshair",ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=999999,ZIndexBehavior=Enum.ZIndexBehavior.Sibling,Enabled=B.CrosshairEnabled})
+ local crosshairRoot=new("Frame",crosshairGui,{Size=UDim2.fromOffset(0,0),Position=UDim2.fromScale(.5,.5),BackgroundTransparency=1,ClipsDescendants=false})
+ local lines={}
+ for j=1,4 do
+  lines[j]=new("Frame",crosshairRoot,{BorderSizePixel=0,BackgroundColor3=Color3.new(1,1,1)})
+  new("UIStroke",lines[j],{Color=Color3.new(0,0,0),Thickness=1})
+ end
+ local colorNames={"White","Green","Cyan","Red","Yellow"}
+ local crosshairColors={White=Color3.fromRGB(255,255,255),Green=Color3.fromRGB(72,228,155),Cyan=Color3.fromRGB(80,220,255),Red=Color3.fromRGB(255,80,80),Yellow=Color3.fromRGB(255,226,65)}
+ local function updateCrosshair()
+  crosshairGui.Enabled=B.CrosshairEnabled
+  local length,gap=B.CrosshairSize,B.CrosshairGap
+  local color=crosshairColors[B.CrosshairColor] or crosshairColors.White
+  for _,line in ipairs(lines) do line.BackgroundColor3=color end
+  lines[1].Size=UDim2.fromOffset(length,2);lines[1].Position=UDim2.fromOffset(-gap-length,-1)
+  lines[2].Size=UDim2.fromOffset(length,2);lines[2].Position=UDim2.fromOffset(gap,-1)
+  lines[3].Size=UDim2.fromOffset(2,length);lines[3].Position=UDim2.fromOffset(-1,-gap-length)
+  lines[4].Size=UDim2.fromOffset(2,length);lines[4].Position=UDim2.fromOffset(-1,gap)
+ end
+ local fovCamera=nil;local originalFov=nil
+ local function restoreCombatFov()
+  if fovCamera and originalFov then pcall(function() fovCamera.FieldOfView=originalFov end) end
+  fovCamera=nil;originalFov=nil
+ end
+ local function updateCombatFov()
+  if not B.FovOverride then restoreCombatFov();return end
+  local camera=WS.CurrentCamera
+  if camera~=fovCamera then
+   restoreCombatFov()
+   if camera then fovCamera=camera;originalFov=camera.FieldOfView end
+  end
+  if camera and camera.FieldOfView~=B.CombatFov then camera.FieldOfView=B.CombatFov end
+ end
+ B.CleanupCombat=function() restoreCombatFov();crosshairGui:Destroy() end
+ setting(combat,0,"Custom Crosshair","CrosshairEnabled",updateCrosshair)
+ local modeButton=button(combat,"Mode: "..B.CrosshairMode,0,49,238,37,theme.surface);stroke(modeButton)
+ local colorButton=button(combat,"Colour: "..B.CrosshairColor,246,49,238,37,theme.surface);stroke(colorButton)
+ colorButton.TextColor3=crosshairColors[B.CrosshairColor]
+ connect(modeButton.MouseButton1Click,function()
+  B.CrosshairMode=B.CrosshairMode=="Center" and "Cursor" or "Center"
+  modeButton.Text="Mode: "..B.CrosshairMode;saveSettings()
+ end)
+ connect(colorButton.MouseButton1Click,function()
+  local index=table.find(colorNames,B.CrosshairColor) or 1
+  B.CrosshairColor=colorNames[index%#colorNames+1]
+  colorButton.Text="Colour: "..B.CrosshairColor;colorButton.TextColor3=crosshairColors[B.CrosshairColor]
+  updateCrosshair();saveSettings()
+ end)
+ local function combatStepper(y,name,field,minValue,maxValue,step,after)
+  local row=new("Frame",combat,{Position=UDim2.fromOffset(0,y),Size=UDim2.fromOffset(484,40),BackgroundColor3=theme.surface,BorderSizePixel=0})
+  round(row,8);stroke(row)
+  label(row,name,13,0,270,40,14,theme.white)
+  local value=label(row,tostring(B[field]),300,0,62,40,14,theme.accent)
+  value.TextXAlignment=Enum.TextXAlignment.Center
+  local minus=button(row,"−",365,5,50,30,theme.off)
+  local plus=button(row,"+",420,5,50,30,theme.off)
+  local function change(delta)
+   B[field]=math.clamp(B[field]+delta,minValue,maxValue)
+   value.Text=tostring(B[field]);after();saveSettings()
+  end
+  connect(minus.MouseButton1Click,function() change(-step) end)
+  connect(plus.MouseButton1Click,function() change(step) end)
+ end
+ combatStepper(91,"Crosshair length","CrosshairSize",3,20,1,updateCrosshair)
+ combatStepper(136,"Crosshair gap","CrosshairGap",0,15,1,updateCrosshair)
+ setting(combat,181,"Custom Field of View","FovOverride",updateCombatFov)
+ combatStepper(230,"Field of view","CombatFov",50,100,5,updateCombatFov)
+ label(combat,"Visual reference only. Aim and shoot manually.",4,277,475,24,12,theme.muted)
+ updateCrosshair();updateCombatFov()
+ connect(RS.RenderStepped,function()
+  if not B.Alive then return end
+  if B.CrosshairEnabled then
+   if B.CrosshairMode=="Cursor" then
+    local pos=UIS:GetMouseLocation()
+    crosshairRoot.Position=UDim2.fromOffset(pos.X,pos.Y)
+   else crosshairRoot.Position=UDim2.fromScale(.5,.5) end
+  end
+  if B.FovOverride then updateCombatFov() end
+ end)
  local premium=pages.Premium
  local premiumCard=new("Frame",premium,{Position=UDim2.fromOffset(0,0),Size=UDim2.fromOffset(484,110),BackgroundColor3=theme.surface,BorderSizePixel=0})
  round(premiumCard,8);stroke(premiumCard)
@@ -2146,18 +2232,19 @@ buildGUI()
 function B:Destroy()
  if not self.Alive then return end
  self.Alive=false;self.Enabled=false;self.LoopTarget=false;self.SpectateTarget=false
+ if self.CleanupCombat then pcall(self.CleanupCombat) end
  if self.CancelPreview then pcall(self.CancelPreview) end
  if self.RestoreTargetCamera then pcall(self.RestoreTargetCamera) end
  self.Serial+=1;self.ScanSerial+=1;setManualNoclip(false);halt();restoreCharacterCollisions();restorePlayerOverrides()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V2.5.1 stopped");save();saveSettings()
+ log("SHUTDOWN","V2.5.2 stopped");save();saveSettings()
  clearRoleESP();clearGunESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V2.5.1 ready; starts OFF; steering priority Character+1")
-print("[Drift V2.5.1] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V2.5.1] Log:",fname)
+log("BOT_START","V2.5.2 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.5.2] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.5.2] Log:",fname)
