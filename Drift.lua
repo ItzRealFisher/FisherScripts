@@ -1,4 +1,4 @@
--- Drift V2.5.8 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V2.6.0 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 -- Only run in the official MM2 main place, including its private servers.
 if game.PlaceId~=142823291 then
@@ -20,9 +20,9 @@ local CAS=game:GetService("ContextActionService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
 local C={FlingHorizontalLimit=52,FlingUpwardLimit=78,FlingAngularLimit=18,FlySpeed=36,FlyTimeout=15,FlyStallSeconds=1.35,FlyProgress=.55,FlyArrivalRadius=.65,FlyArrivalWait=.65,FlyAltitudeTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=24,RetargetInterval=.10,RetargetCooldown=.35,WaypointRadius=1.2,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.95,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.25,PathComputeTimeout=3,PickupWait=.65,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
-local B={Alive=true,Enabled=false,AutoVote=false,MultiVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",PreviewKey="X",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,AimEnabled=false,AimKey="Q",AimStatus="Ready",CrosshairEnabled=false,CrosshairMode="Center",CrosshairColor="White",CrosshairSize=8,CrosshairGap=4,FovOverride=false,CombatFov=70,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
+local B={Alive=true,Enabled=false,AutoVote=false,MultiVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",PreviewKey="X",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,AimEnabled=false,AimKey="Q",AimStatus="Ready",CrosshairEnabled=false,CrosshairMode="Center",CrosshairColor="White",CrosshairSize=8,CrosshairGap=4,FovOverride=false,CombatFov=70,ToggleKey="RightShift",FloatX=.95,FloatY=.5,HudEnabled=true,HudX=.78,HudY=.06,HudW=248,HudH=205,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V258_"..os.time()..".txt"
+local fname="Drift/Movement_V260_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 -- Per-account preferences. Collection always starts disabled.
 local HttpService=game:GetService("HttpService")
@@ -35,7 +35,7 @@ local function knownMapList()
  table.sort(list,function(a,b) return a:lower()<b:lower() end)
  return list
 end
-local settingsKeys={"AutoVote","MultiVote","ShowPath","GunESP","AutoGrabGun","RoleESP","ShowNames","ShowHighlights","AvoidMurderer","EquipFull","LowPerformance","AntiAFK","AntiFling","WalkOverride","JumpOverride","CrosshairEnabled","FovOverride","AimEnabled"}
+local settingsKeys={"AutoVote","MultiVote","ShowPath","GunESP","AutoGrabGun","RoleESP","ShowNames","ShowHighlights","AvoidMurderer","EquipFull","LowPerformance","AntiAFK","AntiFling","WalkOverride","JumpOverride","CrosshairEnabled","FovOverride","AimEnabled","HudEnabled"}
 local function loadSettings()
  if type(readfile)~="function" then return end
  local ok,data=pcall(function()
@@ -68,6 +68,10 @@ local function loadSettings()
  if type(data.JumpPower)=="number" then B.JumpPower=math.floor(math.clamp(data.JumpPower,0,150)+.5) end
  if type(data.FloatX)=="number" then B.FloatX=math.clamp(data.FloatX,0,1) end
  if type(data.FloatY)=="number" then B.FloatY=math.clamp(data.FloatY,0,1) end
+ if type(data.HudX)=="number" then B.HudX=math.clamp(data.HudX,0,1) end
+ if type(data.HudY)=="number" then B.HudY=math.clamp(data.HudY,0,1) end
+ if type(data.HudW)=="number" then B.HudW=math.clamp(data.HudW,190,520) end
+ if type(data.HudH)=="number" then B.HudH=math.clamp(data.HudH,165,420) end
  if B.NoclipKey==B.ToggleKey then B.NoclipKey=B.ToggleKey=="E" and "N" or "E" end
  if type(data.PreviewKey)=="string" then
   local valid,key=pcall(function() return Enum.KeyCode[data.PreviewKey] end)
@@ -88,7 +92,7 @@ local function loadSettings()
 end
 local function saveSettings()
  if type(writefile)~="function" then return false end
- local data={MovementMode=B.MovementMode,FlySpeed=C.FlySpeed,ToggleKey=B.ToggleKey,NoclipKey=B.NoclipKey,PreviewKey=B.PreviewKey,AimKey=B.AimKey,WalkSpeed=B.WalkSpeed,JumpPower=B.JumpPower,CrosshairMode=B.CrosshairMode,CrosshairColor=B.CrosshairColor,CrosshairSize=B.CrosshairSize,CrosshairGap=B.CrosshairGap,CombatFov=B.CombatFov,PreferredMaps=B.PreferredMaps,KnownMaps=knownMapList(),FloatX=B.FloatX,FloatY=B.FloatY}
+ local data={MovementMode=B.MovementMode,FlySpeed=C.FlySpeed,ToggleKey=B.ToggleKey,NoclipKey=B.NoclipKey,PreviewKey=B.PreviewKey,AimKey=B.AimKey,WalkSpeed=B.WalkSpeed,JumpPower=B.JumpPower,CrosshairMode=B.CrosshairMode,CrosshairColor=B.CrosshairColor,CrosshairSize=B.CrosshairSize,CrosshairGap=B.CrosshairGap,CombatFov=B.CombatFov,PreferredMaps=B.PreferredMaps,KnownMaps=knownMapList(),FloatX=B.FloatX,FloatY=B.FloatY,HudX=B.HudX,HudY=B.HudY,HudW=B.HudW,HudH=B.HudH}
  for _,key in ipairs(settingsKeys) do data[key]=B[key] end
  return pcall(function() writefile(configPath,HttpService:JSONEncode(data)) end)
 end
@@ -98,7 +102,7 @@ local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.5.8]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.6.0]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -336,7 +340,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV258"
+local bindName="DriftSteerV260"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  if B.Handoff and (os.clock()>B.Handoff.Expires or B.Serial~=B.Handoff.Serial or not B.Enabled) then halt() end
@@ -355,7 +359,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV258Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV260Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath or B.LowPerformance then return end
@@ -1887,7 +1891,7 @@ end))
 -- One-shot camera alignment uses normal Tool activation only.
 -- No persistent camera lock, remote interception or through-wall firing.
 do
- local shotBind="DriftVisibleShotV258"
+ local shotBind="DriftVisibleShotV260"
  local function status(message)
   B.AimStatus=message
   log("VISIBLE_SHOT",message)
@@ -1995,7 +1999,7 @@ local function buildGUI()
    AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
   round(b,8);return b
  end
- local gui=new("ScreenGui",nil,{Name="DriftV258",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ local gui=new("ScreenGui",nil,{Name="DriftV260",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
  -- Prefer the executor's overlay layer; ordinary PlayerGui remains a fallback.
  local parent
  if type(gethui)=="function" then
@@ -2021,7 +2025,7 @@ local function buildGUI()
  emblem.TextXAlignment=Enum.TextXAlignment.Center
  local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
  logo.TextXAlignment=Enum.TextXAlignment.Center
- label(sidebar,"v2.5.8",20,405,125,22,12,theme.muted)
+ label(sidebar,"v2.6.0",20,405,125,22,12,theme.muted)
  local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
  local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
  title.Active=true;logo.Active=true;emblem.Active=true
@@ -2465,7 +2469,7 @@ local function buildGUI()
  label(premiumCard,"Premium",13,9,450,28,18,theme.accent,Enum.Font.GothamBold)
  label(premiumCard,"Not available yet",13,39,450,25,14,theme.white)
  label(premiumCard,"The current farm remains free while reliability is tested.",13,68,450,25,12,theme.muted)
- local settings=pages.Settings
+ local settings=new("ScrollingFrame",pages.Settings,{Size=UDim2.fromScale(1,1),CanvasSize=UDim2.fromOffset(0,370),ScrollBarThickness=4,BackgroundTransparency=1,BorderSizePixel=0,ScrollingDirection=Enum.ScrollingDirection.Y})
  local speedRow=new("Frame",settings,{Size=UDim2.fromOffset(484,68),BackgroundColor3=theme.surface,BorderSizePixel=0})
  round(speedRow,8);stroke(speedRow)
  label(speedRow,"Flight Speed",13,4,325,26,14)
@@ -2496,7 +2500,8 @@ local function buildGUI()
  local saveConfig=button(settings,"Save Settings",0,156,236,39,theme.surface);stroke(saveConfig)
  local saveLog=button(settings,"Save Log",248,156,236,39,theme.surface);stroke(saveLog)
  local fileStatus=label(settings,"Preferences are saved per Roblox account.",4,200,475,24,12,theme.muted)
- local workerStatus=label(settings,"",4,279,475,24,12,theme.muted)
+ setting(settings,281,"Show Status HUD","HudEnabled",function() if B.RefreshHUD then B.RefreshHUD() end end)
+ local workerStatus=label(settings,"",4,330,475,24,12,theme.muted)
  local keybindButton=button(settings,"Toggle Key: "..B.ToggleKey,0,238,484,39,theme.surface);stroke(keybindButton)
  capturingKey=false
  connect(keybindButton.MouseButton1Click,function()
@@ -2513,6 +2518,106 @@ local function buildGUI()
   local v=gui.AbsoluteSize
   if v.X<1 or v.Y<1 then v=camera and camera.ViewportSize or Vector2.new(800,600) end
   return math.max(48,v.X),math.max(48,v.Y)
+ end
+ -- Independent status HUD, with a saved position and corner resize handle.
+ do
+  local hud=new("Frame",gui,{Name="DriftStatusHUD",BackgroundColor3=theme.bg,BackgroundTransparency=.06,BorderSizePixel=0,ZIndex=30,ClipsDescendants=true,Active=true,Visible=B.HudEnabled})
+  round(hud,9);stroke(hud)
+  local function hudText(parent,name,text,x,y,w,h,align,color,maxSize)
+   local obj=new("TextLabel",parent,{Name=name,Text=text,Position=UDim2.fromScale(x,y),Size=UDim2.fromScale(w,h),BackgroundTransparency=1,TextColor3=color or theme.white,Font=Enum.Font.GothamMedium,TextScaled=true,TextXAlignment=align or Enum.TextXAlignment.Left,TextTruncate=Enum.TextTruncate.AtEnd,ZIndex=31})
+   new("UITextSizeConstraint",obj,{MinTextSize=9,MaxTextSize=maxSize or 17})
+   return obj
+  end
+  local header=hudText(hud,"Header","≈ DRIFT",.055,.025,.59,.13,Enum.TextXAlignment.Left,theme.accent,20)
+  header.Font=Enum.Font.GothamBold;header.Active=true
+  hudText(hud,"Version","v2.6.0",.65,.025,.29,.13,Enum.TextXAlignment.Right,theme.muted,12)
+  new("Frame",hud,{Position=UDim2.fromScale(.05,.17),Size=UDim2.new(.90,0,0,1),BackgroundColor3=theme.line,BorderSizePixel=0,ZIndex=31})
+  local values={}
+  for i,name in ipairs({"Noclip","Auto Farm","Aim Assist","Anti-Fling","Players"}) do
+   local y=.19+(i-1)*.118
+   hudText(hud,name.."Label",name,.055,y,.42,.112,Enum.TextXAlignment.Left,theme.white,17)
+   values[name]=hudText(hud,name.."Value","—",.49,y,.45,.112,Enum.TextXAlignment.Right,theme.muted,17)
+  end
+  new("Frame",hud,{Position=UDim2.fromScale(.05,.795),Size=UDim2.new(.90,0,0,1),BackgroundColor3=theme.line,BorderSizePixel=0,ZIndex=31})
+  local footer=hudText(hud,"Performance","FPS: —   •   Ping: —",.055,.825,.80,.13,Enum.TextXAlignment.Left,theme.muted,13)
+  local grip=new("TextButton",hud,{Name="ResizeHandle",Text="◢",TextSize=18,Font=Enum.Font.GothamBold,TextColor3=theme.accent,BackgroundTransparency=1,AnchorPoint=Vector2.new(1,1),Position=UDim2.new(1,-2,1,-2),Size=UDim2.fromOffset(22,22),ZIndex=33,AutoButtonColor=false})
+  local gesture,pointer,startPos,startRect
+  local fps,frames,frameTime=nil,0,0
+  local lastScreen
+  local function geometry()
+   local w,h=screenDimensions()
+   local maxW,maxH=math.max(20,math.min(520,w-8)),math.max(20,math.min(420,h-8))
+   local width=math.clamp(B.HudW,math.min(190,maxW),maxW)
+   local height=math.clamp(B.HudH,math.min(165,maxH),maxH)
+   local x=math.clamp(B.HudX*w,0,math.max(0,w-width-4))
+   local y=math.clamp(B.HudY*h,0,math.max(0,h-height-4))
+   hud.Size=UDim2.fromOffset(width,height);hud.Position=UDim2.fromOffset(x,y)
+   lastScreen=Vector2.new(w,h)
+  end
+  local function begin(input,kind)
+   if not B.HudEnabled or gesture or (input.UserInputType~=Enum.UserInputType.MouseButton1 and input.UserInputType~=Enum.UserInputType.Touch) then return end
+   gesture=kind;pointer=input
+   startPos=Vector2.new(input.Position.X,input.Position.Y)
+   startRect={X=hud.Position.X.Offset,Y=hud.Position.Y.Offset,W=hud.Size.X.Offset,H=hud.Size.Y.Offset}
+  end
+  connect(header.InputBegan,function(input) begin(input,"drag") end)
+  connect(grip.InputBegan,function(input) begin(input,"resize") end)
+  connect(UIS.InputChanged,function(input)
+   if not gesture then return end
+   if pointer.UserInputType==Enum.UserInputType.Touch then if input~=pointer then return end
+   elseif input.UserInputType~=Enum.UserInputType.MouseMovement then return end
+   local delta=Vector2.new(input.Position.X,input.Position.Y)-startPos
+   local w,h=screenDimensions()
+   if gesture=="drag" then
+    B.HudX=(startRect.X+delta.X)/w;B.HudY=(startRect.Y+delta.Y)/h
+   else
+    B.HudX=startRect.X/w;B.HudY=startRect.Y/h
+    B.HudW=math.clamp(startRect.W+delta.X,190,520);B.HudH=math.clamp(startRect.H+delta.Y,165,420)
+   end
+   geometry()
+  end)
+  connect(UIS.InputEnded,function(input)
+   if not gesture or (pointer.UserInputType==Enum.UserInputType.Touch and input~=pointer) or (pointer.UserInputType~=Enum.UserInputType.Touch and input.UserInputType~=Enum.UserInputType.MouseButton1) then return end
+   gesture=nil;pointer=nil
+   local w,h=screenDimensions()
+   B.HudX=hud.Position.X.Offset/w;B.HudY=hud.Position.Y.Offset/h
+   B.HudW=math.clamp(hud.Size.X.Offset,190,520);B.HudH=math.clamp(hud.Size.Y.Offset,165,420)
+   saveSettings()
+  end)
+  connect(RS.RenderStepped,function(dt)
+   if not B.Alive or not B.HudEnabled then frames=0;frameTime=0;fps=nil;return end
+   frames+=1;frameTime+=dt
+   if frameTime>=1 then fps=math.floor(frames/frameTime+.5);frames=0;frameTime=0 end
+  end)
+  local function setValue(name,value,color)
+   values[name].Text=value;values[name].TextColor3=color or theme.muted
+  end
+  local function refreshHUD()
+   hud.Visible=B.HudEnabled
+   if not B.HudEnabled then gesture=nil;pointer=nil;return end
+   local w,h=screenDimensions()
+   if not lastScreen or lastScreen.X~=w or lastScreen.Y~=h then geometry() end
+   local noclip=B.ManualNoclip or B.Flight~=nil
+   setValue("Noclip",B.Flight and "AUTO" or ((noclip and "ON" or "OFF").." ["..B.NoclipKey.."]"),noclip and theme.accent or theme.muted)
+   local farm=B.Enabled and (B.Full and "Bag full" or (not B.Round and "Waiting" or (B.MovementMode=="FLY" and "Flying" or "Walking"))) or "Paused"
+   setValue("Auto Farm",farm,B.Enabled and (B.Full and theme.amber or theme.accent) or theme.muted)
+   setValue("Aim Assist",B.AimEnabled and ("ON ["..B.AimKey.."]") or "OFF",B.AimEnabled and theme.accent or theme.muted)
+   local recent=B.AntiFling and os.clock()-B.LastFlingLog<2.5
+   setValue("Anti-Fling",recent and "Triggered" or (B.AntiFling and "Active" or "OFF"),recent and theme.amber or (B.AntiFling and theme.accent or theme.muted))
+   local ok,maxPlayers=pcall(function() return Players.MaxPlayers end)
+   setValue("Players",("%d / %s"):format(#Players:GetPlayers(),ok and tostring(maxPlayers) or "—"),theme.white)
+   local ping
+   pcall(function() ping=game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue() end)
+   footer.Text=("FPS: %s   •   Ping: %s"):format(fps and tostring(fps) or "—",type(ping)=="number" and ("%d ms"):format(math.floor(ping+.5)) or "—")
+  end
+  B.RefreshHUD=refreshHUD
+  geometry();refreshHUD()
+  task.spawn(function()
+   while B.Alive do
+    task.wait(B.LowPerformance and 1 or .25)
+    if B.Alive then refreshHUD() end
+   end
+  end)
  end
  local function clampFloat()
   local w,h=screenDimensions()
@@ -2634,13 +2739,13 @@ function B:Destroy()
  self.Serial+=1;self.ScanSerial+=1;setManualNoclip(false);halt();restoreCharacterCollisions();restorePlayerOverrides()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V2.5.8 stopped");save();saveSettings()
+ log("SHUTDOWN","V2.6.0 stopped");save();saveSettings()
  clearRoleESP();clearGunESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V2.5.8 ready; starts OFF; steering priority Character+1")
-print("[Drift V2.5.8] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V2.5.8] Log:",fname)
+log("BOT_START","V2.6.0 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.6.0] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.6.0] Log:",fname)
