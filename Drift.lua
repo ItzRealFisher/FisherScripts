@@ -1,4 +1,4 @@
--- Drift V2.5.7 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V2.5.8 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 -- Only run in the official MM2 main place, including its private servers.
 if game.PlaceId~=142823291 then
@@ -19,10 +19,10 @@ local UIS=game:GetService("UserInputService")
 local CAS=game:GetService("ContextActionService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
-local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyStallSeconds=1.35,FlyProgress=.55,FlyArrivalRadius=.65,FlyArrivalWait=.65,FlyAltitudeTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=24,RetargetInterval=.10,RetargetCooldown=.35,WaypointRadius=1.2,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.95,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.25,PathComputeTimeout=3,PickupWait=.65,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
+local C={FlingHorizontalLimit=52,FlingUpwardLimit=78,FlingAngularLimit=18,FlySpeed=36,FlyTimeout=15,FlyStallSeconds=1.35,FlyProgress=.55,FlyArrivalRadius=.65,FlyArrivalWait=.65,FlyAltitudeTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=24,RetargetInterval=.10,RetargetCooldown=.35,WaypointRadius=1.2,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.95,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.25,PathComputeTimeout=3,PickupWait=.65,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
 local B={Alive=true,Enabled=false,AutoVote=false,MultiVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",PreviewKey="X",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,AimEnabled=false,AimKey="Q",AimStatus="Ready",CrosshairEnabled=false,CrosshairMode="Center",CrosshairColor="White",CrosshairSize=8,CrosshairGap=4,FovOverride=false,CombatFov=70,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V257_"..os.time()..".txt"
+local fname="Drift/Movement_V258_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 -- Per-account preferences. Collection always starts disabled.
 local HttpService=game:GetService("HttpService")
@@ -98,7 +98,7 @@ local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.5.7]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.5.8]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -176,27 +176,59 @@ end
 task.spawn(function()
  while B.Alive do updatePlayerOverrides();task.wait(.2) end
 end)
--- Protective velocity limits affect only the local character, never health or damage.
-table.insert(B.Connections,RS.Heartbeat:Connect(function()
- if not B.Alive or not B.AntiFling then return end
- local _,root=character()
- if not root then return end
- local velocity=root.AssemblyLinearVelocity
- local angular=root.AssemblyAngularVelocity
- local horizontal=Vector3.new(velocity.X,0,velocity.Z).Magnitude
- local excessiveHorizontal=horizontal>C.FlingHorizontalLimit
- local excessiveUp=velocity.Y>C.FlingUpwardLimit
- local excessiveSpin=angular.Magnitude>C.FlingAngularLimit
- if not (excessiveHorizontal or excessiveUp or excessiveSpin) then return end
- if excessiveHorizontal or excessiveUp then
-  root.AssemblyLinearVelocity=Vector3.new(excessiveHorizontal and 0 or velocity.X,excessiveUp and 0 or velocity.Y,excessiveHorizontal and 0 or velocity.Z)
+-- Local-only knockback mitigation. Never changes other players or health.
+do
+ local safe=nil
+ local function deliberateMove()
+  return B.Flight or B.Preview or B.LoopTarget or B.VoteBusy or os.clock()<(B.ManualTeleportUntil or 0)
  end
- if excessiveSpin then root.AssemblyAngularVelocity=Vector3.zero end
- if os.clock()-B.LastFlingLog>=1 then
-  B.LastFlingLog=os.clock()
-  log("ANTI_FLING",("horizontal=%.1f upward=%.1f spin=%.1f"):format(horizontal,velocity.Y,angular.Magnitude))
+ local function protect(phase)
+  if not B.Alive or not B.AntiFling then safe=nil;return end
+  local h,root,ch=character()
+  if not h or not root or root.Anchored or h.SeatPart then safe=nil;return end
+  local now=os.clock()
+  if safe and (safe.Root~=root or safe.Serial~=B.Serial) then safe=nil end
+  local velocity=root.AssemblyLinearVelocity
+  local angular=root.AssemblyAngularVelocity
+  local horizontal=Vector3.new(velocity.X,0,velocity.Z).Magnitude
+  local jumpSpeed=h.UseJumpPower and h.JumpPower or math.sqrt(math.max(0,2*WS.Gravity*h.JumpHeight))
+  -- Respect custom movement settings and normal falling/jumping.
+  local horizontalLimit=math.max(C.FlingHorizontalLimit,h.WalkSpeed*1.65+12)
+  local upLimit=math.max(C.FlingUpwardLimit,jumpSpeed*1.4+12)
+  local excessiveHorizontal=horizontal>horizontalLimit
+  local excessiveUp=velocity.Y>upLimit
+  local excessiveSpin=angular.Magnitude>C.FlingAngularLimit
+  local excessiveDown=velocity.Y<-95 and (excessiveSpin or excessiveHorizontal)
+  local deliberate=deliberateMove()
+  if deliberate then safe=nil end
+  if not (excessiveHorizontal or excessiveUp or excessiveDown or excessiveSpin) then
+   if phase=="PRE" and not deliberate then safe={Root=root,Serial=B.Serial,CF=root.CFrame,At=now} end
+   return
+  end
+  local recovered=false
+  -- Recover only a recent, local pre-physics position after a strong impulse.
+  -- Do not interfere with intentional movement, respawns or ordinary falls.
+  if not deliberate and safe and now-safe.At<=.15 and (excessiveHorizontal or excessiveUp or excessiveDown) then
+   local delta=root.Position-safe.CF.Position
+   local horizontalShift=Vector3.new(delta.X,0,delta.Z).Magnitude
+   if horizontalShift>math.max(5,h.WalkSpeed*.15+2) or delta.Y>6 or (excessiveDown and delta.Y<-6) then
+    root.CFrame=safe.CF
+    recovered=true;safe=nil
+   end
+  end
+  if excessiveHorizontal or excessiveUp or excessiveDown then
+   root.AssemblyLinearVelocity=Vector3.new(excessiveHorizontal and 0 or velocity.X,(excessiveUp or excessiveDown) and 0 or velocity.Y,excessiveHorizontal and 0 or velocity.Z)
+  end
+  if excessiveSpin then root.AssemblyAngularVelocity=Vector3.zero end
+  if now-B.LastFlingLog>=.5 then
+   B.LastFlingLog=now
+   log("ANTI_FLING",("%s horizontal=%.1f upward=%.1f spin=%.1f recovered=%s"):format(phase,horizontal,velocity.Y,angular.Magnitude,tostring(recovered)))
+  end
  end
-end))
+ -- Clamp before physics and again after contact resolution.
+ table.insert(B.Connections,RS.PreSimulation:Connect(function() protect("PRE") end))
+ table.insert(B.Connections,RS.PostSimulation:Connect(function() protect("POST") end))
+end
 local function flat(v) return Vector3.new(v.X,0,v.Z) end
 local function dist(a,b) return flat(a-b).Magnitude end
 local function roleOf(player)
@@ -304,7 +336,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV257"
+local bindName="DriftSteerV258"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  if B.Handoff and (os.clock()>B.Handoff.Expires or B.Serial~=B.Handoff.Serial or not B.Enabled) then halt() end
@@ -323,7 +355,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV257Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV258Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath or B.LowPerformance then return end
@@ -1855,7 +1887,7 @@ end))
 -- One-shot camera alignment uses normal Tool activation only.
 -- No persistent camera lock, remote interception or through-wall firing.
 do
- local shotBind="DriftVisibleShotV257"
+ local shotBind="DriftVisibleShotV258"
  local function status(message)
   B.AimStatus=message
   log("VISIBLE_SHOT",message)
@@ -1963,7 +1995,7 @@ local function buildGUI()
    AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
   round(b,8);return b
  end
- local gui=new("ScreenGui",nil,{Name="DriftV257",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ local gui=new("ScreenGui",nil,{Name="DriftV258",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
  -- Prefer the executor's overlay layer; ordinary PlayerGui remains a fallback.
  local parent
  if type(gethui)=="function" then
@@ -1989,7 +2021,7 @@ local function buildGUI()
  emblem.TextXAlignment=Enum.TextXAlignment.Center
  local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
  logo.TextXAlignment=Enum.TextXAlignment.Center
- label(sidebar,"v2.5.7",20,405,125,22,12,theme.muted)
+ label(sidebar,"v2.5.8",20,405,125,22,12,theme.muted)
  local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
  local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
  title.Active=true;logo.Active=true;emblem.Active=true
@@ -2602,13 +2634,13 @@ function B:Destroy()
  self.Serial+=1;self.ScanSerial+=1;setManualNoclip(false);halt();restoreCharacterCollisions();restorePlayerOverrides()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V2.5.7 stopped");save();saveSettings()
+ log("SHUTDOWN","V2.5.8 stopped");save();saveSettings()
  clearRoleESP();clearGunESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V2.5.7 ready; starts OFF; steering priority Character+1")
-print("[Drift V2.5.7] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V2.5.7] Log:",fname)
+log("BOT_START","V2.5.8 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.5.8] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.5.8] Log:",fname)
