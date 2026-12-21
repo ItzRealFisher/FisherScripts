@@ -1,4 +1,4 @@
--- Drift V2.5.6 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V2.5.7 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 -- Only run in the official MM2 main place, including its private servers.
 if game.PlaceId~=142823291 then
@@ -20,9 +20,9 @@ local CAS=game:GetService("ContextActionService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
 local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyStallSeconds=1.35,FlyProgress=.55,FlyArrivalRadius=.65,FlyArrivalWait=.65,FlyAltitudeTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=24,RetargetInterval=.10,RetargetCooldown=.35,WaypointRadius=1.2,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.95,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.25,PathComputeTimeout=3,PickupWait=.65,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
-local B={Alive=true,Enabled=false,AutoVote=false,MultiVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",PreviewKey="X",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,CrosshairEnabled=false,CrosshairMode="Center",CrosshairColor="White",CrosshairSize=8,CrosshairGap=4,FovOverride=false,CombatFov=70,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
+local B={Alive=true,Enabled=false,AutoVote=false,MultiVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",PreviewKey="X",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,AimEnabled=false,AimKey="Q",AimStatus="Ready",CrosshairEnabled=false,CrosshairMode="Center",CrosshairColor="White",CrosshairSize=8,CrosshairGap=4,FovOverride=false,CombatFov=70,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V256_"..os.time()..".txt"
+local fname="Drift/Movement_V257_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 -- Per-account preferences. Collection always starts disabled.
 local HttpService=game:GetService("HttpService")
@@ -35,7 +35,7 @@ local function knownMapList()
  table.sort(list,function(a,b) return a:lower()<b:lower() end)
  return list
 end
-local settingsKeys={"AutoVote","MultiVote","ShowPath","GunESP","AutoGrabGun","RoleESP","ShowNames","ShowHighlights","AvoidMurderer","EquipFull","LowPerformance","AntiAFK","AntiFling","WalkOverride","JumpOverride","CrosshairEnabled","FovOverride"}
+local settingsKeys={"AutoVote","MultiVote","ShowPath","GunESP","AutoGrabGun","RoleESP","ShowNames","ShowHighlights","AvoidMurderer","EquipFull","LowPerformance","AntiAFK","AntiFling","WalkOverride","JumpOverride","CrosshairEnabled","FovOverride","AimEnabled"}
 local function loadSettings()
  if type(readfile)~="function" then return end
  local ok,data=pcall(function()
@@ -76,10 +76,19 @@ local function loadSettings()
  if B.PreviewKey==B.ToggleKey or B.PreviewKey==B.NoclipKey then
   for _,key in ipairs({"X","G","V"}) do if key~=B.ToggleKey and key~=B.NoclipKey then B.PreviewKey=key;break end end
  end
+ local function validAimKey(name)
+  if type(name)~="string" or name==B.ToggleKey or name==B.NoclipKey or name==B.PreviewKey or ({W=true,A=true,S=true,D=true,Space=true,LeftControl=true,RightControl=true,Escape=true,Unknown=true})[name] then return false end
+  local ok,key=pcall(function() return Enum.KeyCode[name] end)
+  return ok and key~=nil
+ end
+ if validAimKey(data.AimKey) then B.AimKey=data.AimKey
+ elseif not validAimKey(B.AimKey) then
+  for _,name in ipairs({"Q","T","Y","F","H"}) do if validAimKey(name) then B.AimKey=name;break end end
+ end
 end
 local function saveSettings()
  if type(writefile)~="function" then return false end
- local data={MovementMode=B.MovementMode,FlySpeed=C.FlySpeed,ToggleKey=B.ToggleKey,NoclipKey=B.NoclipKey,PreviewKey=B.PreviewKey,WalkSpeed=B.WalkSpeed,JumpPower=B.JumpPower,CrosshairMode=B.CrosshairMode,CrosshairColor=B.CrosshairColor,CrosshairSize=B.CrosshairSize,CrosshairGap=B.CrosshairGap,CombatFov=B.CombatFov,PreferredMaps=B.PreferredMaps,KnownMaps=knownMapList(),FloatX=B.FloatX,FloatY=B.FloatY}
+ local data={MovementMode=B.MovementMode,FlySpeed=C.FlySpeed,ToggleKey=B.ToggleKey,NoclipKey=B.NoclipKey,PreviewKey=B.PreviewKey,AimKey=B.AimKey,WalkSpeed=B.WalkSpeed,JumpPower=B.JumpPower,CrosshairMode=B.CrosshairMode,CrosshairColor=B.CrosshairColor,CrosshairSize=B.CrosshairSize,CrosshairGap=B.CrosshairGap,CombatFov=B.CombatFov,PreferredMaps=B.PreferredMaps,KnownMaps=knownMapList(),FloatX=B.FloatX,FloatY=B.FloatY}
  for _,key in ipairs(settingsKeys) do data[key]=B[key] end
  return pcall(function() writefile(configPath,HttpService:JSONEncode(data)) end)
 end
@@ -89,7 +98,7 @@ local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.5.6]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.5.7]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -295,7 +304,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV256"
+local bindName="DriftSteerV257"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  if B.Handoff and (os.clock()>B.Handoff.Expires or B.Serial~=B.Handoff.Serial or not B.Enabled) then halt() end
@@ -314,7 +323,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV256Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV257Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath or B.LowPerformance then return end
@@ -1843,6 +1852,91 @@ table.insert(B.Connections,RS.RenderStepped:Connect(function(dt)
  end
 end))
 -- GUI | Drift 2.0 dashboard
+-- One-shot camera alignment uses normal Tool activation only.
+-- No persistent camera lock, remote interception or through-wall firing.
+do
+ local shotBind="DriftVisibleShotV257"
+ local function status(message)
+  B.AimStatus=message
+  log("VISIBLE_SHOT",message)
+ end
+ local function cancel()
+  pcall(function() RS:UnbindFromRenderStep(shotBind) end)
+  B.AimPending=false
+ end
+ B.CancelAim=cancel
+ local function visible(camera,root,ch,part)
+  if not camera or not part or not part:IsA("BasePart") or not part.Parent then return false end
+  local _,onScreen=camera:WorldToViewportPoint(part.Position)
+  if not onScreen then return false end
+  local params=RaycastParams.new()
+  params.FilterType=Enum.RaycastFilterType.Exclude
+  params.FilterDescendantsInstances={P.Character,visuals}
+  params.IgnoreWater=true
+  for _,origin in ipairs({camera.CFrame.Position,root.Position}) do
+   local delta=part.Position-origin
+   if delta.Magnitude>.01 then
+    local hit=WS:Raycast(origin,delta,params)
+    if hit and not hit.Instance:IsDescendantOf(ch) then return false end
+   end
+  end
+  return true
+ end
+ function B:ShootVisible()
+  if not B.Alive or not B.AimEnabled or B.AimPending or B.Preview or B.SpectateTarget or B.VoteBusy then return end
+  if os.clock()-(B.LastAimAttempt or -math.huge)<.5 then return end
+  B.LastAimAttempt=os.clock()
+  local role=roleOf(P)
+  if not inRound(P) or (role~="sheriff" and role~="hero") then status("Sheriff or Hero only");return end
+  local h,root,ch=character()
+  if not h then status("Character unavailable");return end
+  local gun
+  for _,tool in ipairs(ch:GetChildren()) do if weaponKind(tool)=="Gun" then gun=tool;break end end
+  if not gun or not gun.Enabled then status("Equip a ready gun first");return end
+  local camera=WS.CurrentCamera
+  if not camera then status("Camera unavailable");return end
+  local targetPlayer,targetPart
+  for _,player in ipairs(Players:GetPlayers()) do
+   if player~=P and roleOf(player)=="murderer" and inRound(player) then
+    local targetChar=player.Character
+    local targetHum=targetChar and targetChar:FindFirstChildOfClass("Humanoid")
+    if targetHum and targetHum.Health>0 then
+     for _,name in ipairs({"UpperTorso","Torso","HumanoidRootPart","Head"}) do
+      local part=targetChar:FindFirstChild(name)
+      if visible(camera,root,targetChar,part) then targetPlayer=player;targetPart=part;break end
+     end
+    end
+    if targetPart then break end
+   end
+  end
+  if not targetPart then status("No visible murderer");return end
+  B.AimPending=true
+  local frame=0;local started=os.clock()
+  RS:BindToRenderStep(shotBind,Enum.RenderPriority.Camera.Value+1,function()
+   local ok,err=pcall(function()
+    local currentHum,currentRoot,currentChar=character()
+    if not B.Alive or not B.AimEnabled or not currentHum or currentChar~=ch or gun.Parent~=ch or not gun.Enabled or not inRound(P) or (roleOf(P)~="sheriff" and roleOf(P)~="hero") or roleOf(targetPlayer)~="murderer" or not inRound(targetPlayer) or targetPlayer.Character~=targetPart.Parent or WS.CurrentCamera~=camera or B.Preview or B.SpectateTarget or B.VoteBusy or os.clock()-started>.3 then
+     cancel();status("Shot cancelled");return
+    end
+    if not visible(camera,currentRoot,targetPart.Parent,targetPart) then cancel();status("Target obstructed");return end
+    local origin=camera.CFrame.Position
+    local mouse=UIS:GetMouseLocation()
+    local ray=camera:ViewportPointToRay(mouse.X,mouse.Y)
+    local cursorDirection=camera.CFrame:VectorToObjectSpace(ray.Direction)
+    if (targetPart.Position-origin).Magnitude<.1 then cancel();return end
+    -- Align the cursor ray (not simply the camera centre) with the visible target.
+    camera.CFrame=CFrame.lookAt(origin,targetPart.Position)*CFrame.lookAt(Vector3.zero,cursorDirection):Inverse()
+    frame+=1
+    if frame>=2 then
+     cancel()
+     gun:Activate()
+     status("Shot requested")
+    end
+   end)
+   if not ok then cancel();status("Shot error: "..tostring(err)) end
+  end)
+ end
+end
 local function buildGUI()
  local theme={
   bg=Color3.fromRGB(17,19,21),side=Color3.fromRGB(20,23,25),surface=Color3.fromRGB(26,30,32),
@@ -1869,7 +1963,7 @@ local function buildGUI()
    AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
   round(b,8);return b
  end
- local gui=new("ScreenGui",nil,{Name="DriftV256",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ local gui=new("ScreenGui",nil,{Name="DriftV257",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
  -- Prefer the executor's overlay layer; ordinary PlayerGui remains a fallback.
  local parent
  if type(gethui)=="function" then
@@ -1895,7 +1989,7 @@ local function buildGUI()
  emblem.TextXAlignment=Enum.TextXAlignment.Center
  local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
  logo.TextXAlignment=Enum.TextXAlignment.Center
- label(sidebar,"v2.5.6",20,405,125,22,12,theme.muted)
+ label(sidebar,"v2.5.7",20,405,125,22,12,theme.muted)
  local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
  local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
  title.Active=true;logo.Active=true;emblem.Active=true
@@ -2139,7 +2233,7 @@ local function buildGUI()
  end)
  local noclipKeyButton=button(player,"Noclip Key: "..B.NoclipKey,0,150,484,35,theme.surface);stroke(noclipKeyButton)
  connect(noclipKeyButton.MouseButton1Click,function()
-  capturingNoclip=not capturingNoclip;capturingKey=false;capturingPreview=false
+  capturingNoclip=not capturingNoclip;capturingKey=false;capturingPreview=false;B.CaptureAim=false
   noclipKeyButton.Text=capturingNoclip and "Press a key (Esc cancels)" or ("Noclip Key: "..B.NoclipKey)
  end)
  local playerSliderActive=nil
@@ -2180,7 +2274,7 @@ local function buildGUI()
  switch(player,365,"Desync (local preview)",function() return B.Preview~=nil end,function() togglePreview() end)
  local previewKeyButton=button(player,"Preview Key: "..B.PreviewKey,0,413,484,35,theme.surface);stroke(previewKeyButton)
  connect(previewKeyButton.MouseButton1Click,function()
-  capturingPreview=not capturingPreview;capturingKey=false;capturingNoclip=false
+  capturingPreview=not capturingPreview;capturingKey=false;capturingNoclip=false;B.CaptureAim=false
   previewKeyButton.Text=capturingPreview and "Press a key (Esc cancels)" or ("Preview Key: "..B.PreviewKey)
  end)
  local cancelPreviewButton=button(player,"Cancel Preview (no teleport)",0,453,484,32,theme.surface)
@@ -2245,8 +2339,8 @@ local function buildGUI()
  end
  connect(browseMaps.MouseButton1Click,function() mapPicker.Visible=true;redrawPicker() end)
  connect(backButton.MouseButton1Click,function() mapPicker.Visible=false end)
- -- Manual aiming tools: visual overlays only. No targeting, remote calls or firing.
- local combat=pages.Combat
+ -- Combat controls and manual visual references.
+ local combat=new("ScrollingFrame",pages.Combat,{Size=UDim2.fromScale(1,1),CanvasSize=UDim2.fromOffset(0,448),ScrollBarThickness=4,BackgroundTransparency=1,BorderSizePixel=0,ScrollingDirection=Enum.ScrollingDirection.Y})
  local crosshairGui=new("ScreenGui",gui.Parent,{Name="DriftManualCrosshair",ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=999999,ZIndexBehavior=Enum.ZIndexBehavior.Sibling,Enabled=B.CrosshairEnabled})
  local crosshairRoot=new("Frame",crosshairGui,{Size=UDim2.fromOffset(0,0),Position=UDim2.fromScale(.5,.5),BackgroundTransparency=1,ClipsDescendants=false})
  local lines={}
@@ -2280,7 +2374,7 @@ local function buildGUI()
   end
   if camera and camera.FieldOfView~=B.CombatFov then camera.FieldOfView=B.CombatFov end
  end
- B.CleanupCombat=function() restoreCombatFov();crosshairGui:Destroy() end
+ B.CleanupCombat=function() if B.CancelAim then B.CancelAim() end;restoreCombatFov();crosshairGui:Destroy() end
  setting(combat,0,"Custom Crosshair","CrosshairEnabled",updateCrosshair)
  local modeButton=button(combat,"Mode: "..B.CrosshairMode,0,49,238,37,theme.surface);stroke(modeButton)
  local colorButton=button(combat,"Colour: "..B.CrosshairColor,246,49,238,37,theme.surface);stroke(colorButton)
@@ -2314,7 +2408,14 @@ local function buildGUI()
  combatStepper(136,"Crosshair gap","CrosshairGap",0,15,1,updateCrosshair)
  setting(combat,181,"Custom Field of View","FovOverride",updateCombatFov)
  combatStepper(230,"Field of view","CombatFov",50,100,5,updateCombatFov)
- label(combat,"Visual reference only. Aim and shoot manually.",4,277,475,24,12,theme.muted)
+ setting(combat,278,"Visible-target Shot","AimEnabled",function(value) if not value and B.CancelAim then B.CancelAim() end end)
+ local aimKeyButton=button(combat,"Shot Key: "..B.AimKey,0,327,484,39,theme.surface);stroke(aimKeyButton)
+ local aimStatus=label(combat,B.AimStatus,4,371,475,24,12,theme.muted)
+ label(combat,"Equip gun, hide menu, then press key. No continuous lock.",4,399,475,24,12,theme.muted)
+ connect(aimKeyButton.MouseButton1Click,function()
+  B.CaptureAim=not B.CaptureAim;capturingKey=false;capturingNoclip=false;capturingPreview=false
+  aimKeyButton.Text=B.CaptureAim and "Press a key (Esc cancels)" or ("Shot Key: "..B.AimKey)
+ end)
  updateCrosshair();updateCombatFov()
  connect(RS.RenderStepped,function()
   if not B.Alive then return end
@@ -2367,7 +2468,7 @@ local function buildGUI()
  local keybindButton=button(settings,"Toggle Key: "..B.ToggleKey,0,238,484,39,theme.surface);stroke(keybindButton)
  capturingKey=false
  connect(keybindButton.MouseButton1Click,function()
-  capturingKey=not capturingKey;capturingNoclip=false;capturingPreview=false
+  capturingKey=not capturingKey;capturingNoclip=false;capturingPreview=false;B.CaptureAim=false
   keybindButton.Text=capturingKey and "Press a key (Esc cancels)" or ("Toggle Key: "..B.ToggleKey)
  end)
  connect(saveConfig.MouseButton1Click,function() fileStatus.Text=saveSettings() and "Settings saved." or "Settings storage unavailable.";log("MANUAL_CONFIG","Requested") end)
@@ -2389,7 +2490,7 @@ local function buildGUI()
  end
  local function showWindow(value)
   panel.Visible=value;floating.Visible=not value
-  if not value then capturingKey=false;capturingNoclip=false;capturingPreview=false;keybindButton.Text="Toggle Key: "..B.ToggleKey;noclipKeyButton.Text="Noclip Key: "..B.NoclipKey;previewKeyButton.Text="Preview Key: "..B.PreviewKey;clampFloat() end
+  if not value then capturingKey=false;capturingNoclip=false;capturingPreview=false;B.CaptureAim=false;aimKeyButton.Text="Shot Key: "..B.AimKey;keybindButton.Text="Toggle Key: "..B.ToggleKey;noclipKeyButton.Text="Noclip Key: "..B.NoclipKey;previewKeyButton.Text="Preview Key: "..B.PreviewKey;clampFloat() end
  end
  connect(minimize.MouseButton1Click,function() showWindow(false) end)
  local drag,start,origin=false,nil,nil
@@ -2430,14 +2531,16 @@ local function buildGUI()
   end
  end)
  connect(UIS.InputBegan,function(input,processed)
-  if (capturingKey or capturingNoclip or capturingPreview) and input.UserInputType==Enum.UserInputType.Keyboard then
+  if (capturingKey or capturingNoclip or capturingPreview or B.CaptureAim) and input.UserInputType==Enum.UserInputType.Keyboard then
    local key=input.KeyCode.Name
    if input.KeyCode~=Enum.KeyCode.Escape and input.KeyCode~=Enum.KeyCode.Unknown then
-    if capturingKey and key~=B.NoclipKey and key~=B.PreviewKey then B.ToggleKey=key;saveSettings();log("GUI_KEYBIND",key)
-    elseif capturingNoclip and key~=B.ToggleKey and key~=B.PreviewKey then B.NoclipKey=key;saveSettings();log("NOCLIP_KEYBIND",key)
-    elseif capturingPreview and key~=B.ToggleKey and key~=B.NoclipKey and not ({W=true,A=true,S=true,D=true,Space=true,LeftControl=true,RightControl=true})[key] then B.PreviewKey=key;saveSettings();log("PREVIEW_KEYBIND",key) end
+    if B.CaptureAim and key~=B.ToggleKey and key~=B.NoclipKey and key~=B.PreviewKey and not ({W=true,A=true,S=true,D=true,Space=true,LeftControl=true,RightControl=true})[key] then B.AimKey=key;saveSettings();log("AIM_KEYBIND",key)
+    elseif capturingKey and key~=B.NoclipKey and key~=B.PreviewKey and key~=B.AimKey then B.ToggleKey=key;saveSettings();log("GUI_KEYBIND",key)
+    elseif capturingNoclip and key~=B.ToggleKey and key~=B.PreviewKey and key~=B.AimKey then B.NoclipKey=key;saveSettings();log("NOCLIP_KEYBIND",key)
+    elseif capturingPreview and key~=B.ToggleKey and key~=B.NoclipKey and key~=B.AimKey and not ({W=true,A=true,S=true,D=true,Space=true,LeftControl=true,RightControl=true})[key] then B.PreviewKey=key;saveSettings();log("PREVIEW_KEYBIND",key) end
    end
-   capturingKey=false;capturingNoclip=false;capturingPreview=false
+   capturingKey=false;capturingNoclip=false;capturingPreview=false;B.CaptureAim=false
+   aimKeyButton.Text="Shot Key: "..B.AimKey
    keybindButton.Text="Toggle Key: "..B.ToggleKey;noclipKeyButton.Text="Noclip Key: "..B.NoclipKey;previewKeyButton.Text="Preview Key: "..B.PreviewKey
    return
   end
@@ -2445,7 +2548,8 @@ local function buildGUI()
   local key=input.KeyCode.Name
   if key==B.ToggleKey then showWindow(not panel.Visible)
   elseif key==B.NoclipKey and not B.Preview then setManualNoclip(not B.ManualNoclip)
-  elseif key==B.PreviewKey then togglePreview() end
+  elseif key==B.PreviewKey then togglePreview()
+  elseif key==B.AimKey and not panel.Visible then B:ShootVisible() end
  end)
  local function refresh()
   local camera=WS.CurrentCamera
@@ -2463,6 +2567,8 @@ local function buildGUI()
   if not capturingNoclip then noclipKeyButton.Text="Noclip Key: "..B.NoclipKey end
   if not capturingPreview then previewKeyButton.Text="Preview Key: "..B.PreviewKey end
   if not capturingKey then keybindButton.Text="Toggle Key: "..B.ToggleKey end
+  if not B.CaptureAim then aimKeyButton.Text="Shot Key: "..B.AimKey end
+  aimStatus.Text=B.AimStatus
   local walk=B.MovementMode=="WALK"
   legit.BackgroundColor3=walk and theme.accent or theme.surface;legit.TextColor3=walk and theme.bg or theme.muted
   flight.BackgroundColor3=not walk and theme.accent or theme.surface;flight.TextColor3=not walk and theme.bg or theme.muted
@@ -2496,13 +2602,13 @@ function B:Destroy()
  self.Serial+=1;self.ScanSerial+=1;setManualNoclip(false);halt();restoreCharacterCollisions();restorePlayerOverrides()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V2.5.6 stopped");save();saveSettings()
+ log("SHUTDOWN","V2.5.7 stopped");save();saveSettings()
  clearRoleESP();clearGunESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V2.5.6 ready; starts OFF; steering priority Character+1")
-print("[Drift V2.5.6] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V2.5.6] Log:",fname)
+log("BOT_START","V2.5.7 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.5.7] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.5.7] Log:",fname)
