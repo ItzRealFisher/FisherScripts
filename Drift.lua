@@ -1,4 +1,4 @@
--- Drift V2.5.0 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V2.5.1 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
 -- Only run in the official MM2 main place, including its private servers.
 if game.PlaceId~=142823291 then
@@ -19,10 +19,10 @@ local UIS=game:GetService("UserInputService")
 local CAS=game:GetService("ContextActionService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
-local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyStallSeconds=1.35,FlyProgress=.55,FlyArrivalRadius=.65,FlyArrivalWait=.65,FlyAltitudeTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
+local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyStallSeconds=1.35,FlyProgress=.55,FlyArrivalRadius=.65,FlyArrivalWait=.65,FlyAltitudeTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,PathComputeTimeout=3,PickupWait=.65,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
 local B={Alive=true,Enabled=false,AutoVote=false,MultiVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",PreviewKey="X",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V250_"..os.time()..".txt"
+local fname="Drift/Movement_V251_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 -- Per-account preferences. Collection always starts disabled.
 local HttpService=game:GetService("HttpService")
@@ -84,7 +84,7 @@ local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.5.0]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.5.1]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -197,7 +197,7 @@ local function inRound(player)
 end
 local roundUIActive
 local function live(s)
- return B.Alive and B.Enabled and B.Serial==s and B.Round and B.Coins~=nil and not B.VoteBusy and not B.LoopTarget and not B.Preview and os.clock()>=(B.ManualTeleportUntil or 0) and roundUIActive~=nil and roundUIActive()
+ return B.Alive and B.Enabled and B.Serial==s and B.Round and B.Coins~=nil and not B.RoundOutside and not B.VoteBusy and not B.LoopTarget and not B.Preview and os.clock()>=(B.ManualTeleportUntil or 0) and roundUIActive~=nil and roundUIActive()
 end
 -- Shared collision tracking prevents manual noclip and flight from restoring
 -- each other's saved collision states prematurely.
@@ -290,7 +290,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV250"
+local bindName="DriftSteerV251"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -307,7 +307,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV250Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV251Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath or B.LowPerformance then return end
@@ -363,12 +363,31 @@ local function bag()
  end
  local full=snow:FindFirstChild("Full")
  local labelFull=full and (full:IsA("TextLabel") or full:IsA("TextButton")) and actuallyVisible(full) and full.Text:gsub("%s+",""):lower()=="full!"
- if labelFull then return true,count,"Visible SnowToken Full!" end
- if count~=nil and capacity and capacity>0 and count>=capacity then return true,count,"SnowToken capacity reached" end
- return false,count,count~=nil and "SnowToken Coins" or "SnowToken counter missing"
+ if labelFull then return true,count,"Visible SnowToken Full!",capacity end
+ if count~=nil and capacity and capacity>0 and count>=capacity then return true,count,"SnowToken capacity reached",capacity end
+ return false,count,count~=nil and "SnowToken Coins" or "SnowToken counter missing",capacity
 end
 local function coinOK(coin,holder)
  return coin and coin:IsA("BasePart") and coin.Name=="Coin_Server" and coin.Parent==holder and coin:IsDescendantOf(WS)
+end
+-- Keep failures scoped to the active token and give repeatedly rejected targets a longer break.
+local function deferCoin(coin,reason,base)
+ if not coinOK(coin,B.Coins) then return end
+ B.CoinFailures=B.CoinFailures or {}
+ local failures=(B.CoinFailures[coin] or 0)+1
+ B.CoinFailures[coin]=failures
+ local delay=math.min(45,(base or 4)*2^math.min(failures-1,3))
+ B.BadCoins[coin]=os.clock()+delay
+ B.Stats.RetryBackoffs=(B.Stats.RetryBackoffs or 0)+1
+ log("COIN_BACKOFF",("%s attempt=%d retry=%.1fs"):format(reason,failures,delay))
+end
+local function pruneCoins(holder)
+ for coin,expiry in pairs(B.BadCoins) do
+  if not coinOK(coin,holder) or expiry<=os.clock() then B.BadCoins[coin]=nil end
+ end
+ for coin in pairs(B.CoinFailures or {}) do
+  if not coinOK(coin,holder) then B.CoinFailures[coin]=nil end
+ end
 end
 local function insideMap(map,root)
  if not map or not root or not map:IsDescendantOf(WS) then return false end
@@ -394,7 +413,7 @@ local function findMap(root)
  return chosen,holder
 end
 local function resetRound(reason)
- B.Serial+=1;halt();B.Full=false;B.FullCount=nil;B.Count=nil;B.KnownMurderer=nil;B.Danger=nil;B.LastDangerCheck=0;B.LastEquipTry=0;B.FlightExpectedY=nil;B.FlightRecoveryUntil=nil;B.LastFlightClearance=nil;B.FlightNoRouteReason=nil;B.PriorityCoin=nil;B.LastSwitch=0;B.BadCoins={};B.BadPoints={};B.Points={};B.Scanned=nil;B.ScanSerial+=1;B.Scanning=false;clearVisual();B.Stats.Resets+=1
+ B.Serial+=1;halt();B.Full=false;B.FullCount=nil;B.Count=nil;B.KnownMurderer=nil;B.Danger=nil;B.LastDangerCheck=0;B.LastEquipTry=0;B.FlightExpectedY=nil;B.FlightRecoveryUntil=nil;B.LastFlightClearance=nil;B.FlightNoRouteReason=nil;B.PriorityCoin=nil;B.LastSwitch=0;B.BadCoins={};B.CoinFailures={};B.RoundOutside=false;B.BagCapacity=nil;B.LastObservedCount=nil;B.BadPoints={};B.Points={};B.Scanned=nil;B.ScanSerial+=1;B.Scanning=false;clearVisual();B.Stats.Resets+=1
  B.Mode=B.Enabled and "COLLECT" or "IDLE";B.Status="New round";log("ROUND_RESET",reason)
 end
 -- Latch the finished container until it is removed or a genuine map re-entry
@@ -460,25 +479,42 @@ local function route(a,b,s,wideOnly)
  if waitFor>0 then task.wait(waitFor) end
  if not live(s) then B.PathBusy=false;return nil,"cancelled" end
  B.LastPath=os.clock()
- local points
- -- Prefer extra clearance for corners and furniture. Use the narrow route only
- -- if the wider navmesh is genuinely unavailable (e.g. a narrow doorway).
+ local points;local timedOut=false
+ -- Bound each asynchronous navigation query so a stalled engine request
+ -- cannot indefinitely hold the farming worker.
  for _,radius in ipairs(wideOnly and {3} or {3,2}) do
   if not live(s) then break end
   local path=PF:CreatePath({AgentRadius=radius,AgentHeight=5,AgentCanJump=true,WaypointSpacing=2})
-  local ok=pcall(function() path:ComputeAsync(a,b) end)
-  if ok and path.Status==Enum.PathStatus.Success then
-   local candidate=path:GetWaypoints()
-   if #candidate>=2 then
-    points=candidate
-    if radius==2 then log("PATH_NARROW","Wide route unavailable") end
-    break
+  local done=false;local candidate=nil
+  local computation=task.spawn(function()
+   local ok,result=pcall(function()
+    path:ComputeAsync(a,b)
+    if path.Status==Enum.PathStatus.Success then return path:GetWaypoints() end
+   end)
+   if ok then candidate=result end
+   done=true
+  end)
+  local deadline=os.clock()+C.PathComputeTimeout
+  while not done and live(s) and os.clock()<deadline do task.wait(.05) end
+  if not done then
+   pcall(task.cancel,computation)
+   if live(s) then
+    B.Stats.PathTimeouts=(B.Stats.PathTimeouts or 0)+1
+    log("PATH_TIMEOUT",("radius=%d"):format(radius))
+    timedOut=true
    end
+  end
+  pcall(function() path:Destroy() end)
+  if timedOut then break end
+  if candidate and #candidate>=2 and live(s) then
+   points=candidate
+   if radius==2 then log("PATH_NARROW","Wide route unavailable") end
+   break
   end
  end
  B.PathBusy=false
  if not live(s) then return nil,"cancelled" end
- if not points then B.Stats.Rejected+=1;return nil,"path failed" end
+ if not points then B.Stats.Rejected+=1;return nil,timedOut and "path timeout" or "path failed" end
  local length=0
  for i=2,#points do length+=(points[i].Position-points[i-1].Position).Magnitude end
  local straight=(a-b).Magnitude
@@ -699,7 +735,8 @@ local function selectCoin(root,holder,s)
   tries+=1
   local points,why=route(root.Position,coin.Position,s)
   if points then return coin,points end
-  if why~="cancelled" then B.BadCoins[coin]=os.clock()+C.FailedCoinTTL;log("PATH_REJECTED",why.." coin="..coin:GetFullName()) end
+  if why~="cancelled" and live(s) then deferCoin(coin,why,C.FailedCoinTTL);log("PATH_REJECTED",why) end
+  if why=="path timeout" then return end
  end
 end
 local function flyFollow(points,target,s,opt)
@@ -735,7 +772,11 @@ local function flyFollow(points,target,s,opt)
    pauseFlight(("During flight: expectedY=%.2f actualY=%.2f"):format(expectedY,actualY))
    return "ALTITUDE_CHANGED"
   end
-  if not coinOK(opt.Coin,opt.Holder) then halt();B.Stats.Lost+=1;return "COIN_DISAPPEARED" end
+  if not coinOK(opt.Coin,opt.Holder) then
+   halt()
+   if (r.Position-finalGoal).Magnitude<=3.5 then return "TARGET_REMOVED_NEAR" end
+   B.Stats.Lost+=1;return "COIN_DISAPPEARED"
+  end
   if os.clock()-started>C.FlyTimeout then halt();return "TIMEOUT" end
   applyFlightCollisions(flight)
   h:Move(Vector3.zero,false)
@@ -808,16 +849,22 @@ local function follow(points,target,s,opt)
    local threat=danger(r)
    if not threat or threat.Distance>=C.ThreatClearance+5 then halt();return "SAFE" end
   elseif B.Mode~="COLLECT" then halt();return "MODE_CHANGED"
-  elseif not coinOK(opt.Coin,opt.Holder) then halt();B.Stats.Lost+=1;return "COIN_DISAPPEARED"
+  elseif not coinOK(opt.Coin,opt.Holder) then
+   halt()
+   if dist(r.Position,target)<=2.5 and math.abs(r.Position.Y-target.Y)<4 then return "TARGET_REMOVED_NEAR" end
+   B.Stats.Lost+=1;return "COIN_DISAPPEARED"
   elseif not targetSafe(r,opt.Coin.Position) then halt();log("EVADE","Unsafe walking target");return "DANGER" end
   if dist(r.Position,target)<(opt.Survival and 5 or C.CollectRadius) and math.abs(r.Position.Y-target.Y)<4 then
    halt()
-   if not opt.Survival then
-    task.wait(.25)
+   if opt.Survival then return "REACHED" end
+   local deadline=os.clock()+C.PickupWait
+   repeat
+    task.wait(.05)
     if not live(s) then return "CANCELLED" end
-    if not coinOK(opt.Coin,opt.Holder) then return "COIN_DISAPPEARED" end
-   end
-   return "REACHED"
+    if not coinOK(opt.Coin,opt.Holder) then return "TARGET_REMOVED_NEAR" end
+    if not targetSafe(r,opt.Coin.Position) then return "DANGER" end
+   until os.clock()>=deadline
+   return "NOT_COLLECTED"
   end
   if not opt.Survival and os.clock()-lastRetargetScan>=C.RetargetInterval and os.clock()-(B.LastSwitch or 0)>=C.RetargetCooldown then
    lastRetargetScan=os.clock()
@@ -905,7 +952,7 @@ end
 -- Independent round / bag monitor
  task.spawn(function()
  local lastHolder=nil;local lastBag=0;local lastMap=0;local lowSamples=0
- local visibleSince=nil;local inactiveSince=nil
+ local visibleSince=nil;local inactiveSince=nil;local outsideSince=nil
  while B.Alive do
   local ok,err=pcall(function()
   local _,root=character()
@@ -914,7 +961,7 @@ end
    visibleSince=nil;inactiveSince=inactiveSince or os.clock()
    -- Live movement stops immediately; only latch a finished map after a
    -- persistent UI disappearance or an explicit dead/lobby state.
-   if B.Round and (not inRound(P) or os.clock()-inactiveSince>=1.25) then endRound("Active round UI closed") end
+   if B.Round and (not inRound(P) or os.clock()-inactiveSince>=5) then endRound("Active round UI closed") end
   else
    inactiveSince=nil
    if not visibleSince then visibleSince=os.clock() end
@@ -930,15 +977,21 @@ end
    end
   end
   if B.Enabled and phase and root and not B.VoteBusy then
-   if B.Round and not insideMap(B.Map,root) then endRound("Character left round map") end
-   if os.clock()-lastMap>.7 and visibleSince and os.clock()-visibleSince>=.75 then
+   if B.Round and not insideMap(B.Map,root) then
+    outsideSince=outsideSince or os.clock();B.RoundOutside=true
+    if os.clock()-outsideSince>=1.5 then endRound("Character left round map");outsideSince=nil end
+   else outsideSince=nil;B.RoundOutside=false end
+   if not B.RoundOutside and os.clock()-lastMap>.7 and visibleSince and os.clock()-visibleSince>=.75 then
     lastMap=os.clock()
-    local map,holder=findMap(root)
+    local map,holder
+    if B.Round and B.Map and B.Coins and B.Coins.Parent==B.Map and B.Coins:IsDescendantOf(WS) then map,holder=B.Map,B.Coins else map,holder=findMap(root) end
     if holder then
      B.MissingAt=nil
      if not B.Round or lastHolder~=holder then
       B.Round=true;lastHolder=holder;B.Map=map;B.Coins=holder;lowSamples=0;resetRound("Map entered "..map.Name)
+      B.Stats.RoundsStarted=(B.Stats.RoundsStarted or 0)+1
      else B.Map=map;B.Coins=holder end
+     pruneCoins(holder)
      if not B.LowPerformance then scanMap(root,holder) end
     elseif B.Round then
      B.MissingAt=B.MissingAt or os.clock()
@@ -946,8 +999,16 @@ end
     end
    end
    if os.clock()-lastBag>.4 then
-    lastBag=os.clock();local full,count,info=bag();B.BagInfo=info
-    if count~=nil then B.Count=count end
+    lastBag=os.clock();local full,count,info,capacity=bag();B.BagInfo=info
+    if capacity and capacity>0 then B.BagCapacity=capacity end
+    if count~=nil then
+     if B.Round and B.LastObservedCount~=nil and count>B.LastObservedCount then
+      local increase=count-B.LastObservedCount
+      B.Stats.ObservedTokens=(B.Stats.ObservedTokens or 0)+increase
+      log("BAG_INCREASE",("delta=%d count=%d capacity=%s"):format(increase,count,tostring(B.BagCapacity or "?")))
+     end
+     B.LastObservedCount=count;B.Count=count
+    end
     if B.Round and full and not B.Full then
      B.Full=true;B.FullCount=count;mode("SURVIVAL","Bag full "..info);B.Status="Survival";if B.ManualNoclip then setManualNoclip(false) end;log("BAG_FULL",info);save()
     elseif B.Round and B.Full and not full and count~=nil and (count==0 or (B.FullCount~=nil and count<B.FullCount)) then
@@ -976,6 +1037,7 @@ end)
   else
    local _,root=character()
    if not root then B.Status="Waiting for character";task.wait(.6)
+   elseif B.RoundOutside then halt();B.Status="Waiting for map position";task.wait(.3)
    elseif not B.Round or not B.Coins then B.Status="Waiting for next round";task.wait(.3)
    else
     local s=B.Serial
@@ -1003,11 +1065,17 @@ end)
        log("NAV_END",result)
        if result=="RETARGET" then
         if live(s) and coinOK(nextCoin,B.Coins) then B.PriorityCoin=nextCoin end
-       elseif result=="REACHED" then B.Stats.Reached+=1;B.BadCoins[coin]=os.clock()+2
-       elseif result=="DANGER" then B.BadCoins[coin]=os.clock()+3
-       elseif result=="HEIGHT_LIMIT" or result=="ALTITUDE_CHANGED" or result=="FLIGHT_STUCK" or result=="NOT_COLLECTED" then B.BadCoins[coin]=os.clock()+4
-       elseif result=="STUCK" or result=="TIMEOUT" then B.BadCoins[coin]=os.clock()+C.FailedCoinTTL end
-      else halt();log("ERROR",result) end
+       elseif result=="REACHED" or result=="TARGET_REMOVED_NEAR" then B.Stats.Reached+=1
+       elseif result=="DANGER" then if coinOK(coin,B.Coins) then B.BadCoins[coin]=os.clock()+3 end
+       elseif result=="NOT_COLLECTED" then
+        B.Stats.PickupMisses=(B.Stats.PickupMisses or 0)+1;deferCoin(coin,result,4)
+       elseif result=="HEIGHT_LIMIT" or result=="ALTITUDE_CHANGED" or result=="FLIGHT_STUCK" then deferCoin(coin,result,4)
+       elseif result=="STUCK" or result=="TIMEOUT" then deferCoin(coin,result,8) end
+      else
+       halt();B.WorkerErrors=(B.WorkerErrors or 0)+1
+       if live(s) then deferCoin(coin,"follow error",8) end
+       log("ERROR",result)
+      end
       clearVisual()
      else
       local threat=danger(root)
@@ -1538,7 +1606,7 @@ local function buildGUI()
    AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
   round(b,8);return b
  end
- local gui=new("ScreenGui",nil,{Name="DriftV250",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ local gui=new("ScreenGui",nil,{Name="DriftV251",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
  -- Prefer the executor's overlay layer; ordinary PlayerGui remains a fallback.
  local parent
  if type(gethui)=="function" then
@@ -1564,7 +1632,7 @@ local function buildGUI()
  emblem.TextXAlignment=Enum.TextXAlignment.Center
  local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
  logo.TextXAlignment=Enum.TextXAlignment.Center
- label(sidebar,"v2.5.0",20,405,125,22,12,theme.muted)
+ label(sidebar,"v2.5.1",20,405,125,22,12,theme.muted)
  local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
  local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
  title.Active=true;logo.Active=true;emblem.Active=true
@@ -2063,7 +2131,7 @@ local function buildGUI()
   browseMaps.Text=("Browse known maps (%d)"):format(#knownMapList())
   if mapPicker.Visible and pickerRevision~=B.MapCatalogRevision then redrawPicker() end
   for i,row in ipairs(mapRows) do local option=B.VoteOptions[i];row.Text=option and (option.Name.."  |  Votes: "..option.Votes) or "—" end
-  workerStatus.Text=("Farm recoveries: %d  |  Monitor recoveries: %d"):format(B.WorkerErrors or 0,B.MonitorErrors or 0)
+  workerStatus.Text=("Farm: %d  |  Monitor: %d  |  Path timeouts: %d"):format(B.WorkerErrors or 0,B.MonitorErrors or 0,B.Stats.PathTimeouts or 0)
   afkStatus.Text=not B.AntiAFK and "Anti-AFK disabled" or (B.AfkError and "Anti-AFK error - see movement log" or ("Anti-AFK calls: "..B.AfkPulses))
  end
  refresh()
@@ -2083,13 +2151,13 @@ function B:Destroy()
  self.Serial+=1;self.ScanSerial+=1;setManualNoclip(false);halt();restoreCharacterCollisions();restorePlayerOverrides()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V2.5.0 stopped");save();saveSettings()
+ log("SHUTDOWN","V2.5.1 stopped");save();saveSettings()
  clearRoleESP();clearGunESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V2.5.0 ready; starts OFF; steering priority Character+1")
-print("[Drift V2.5.0] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V2.5.0] Log:",fname)
+log("BOT_START","V2.5.1 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.5.1] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.5.1] Log:",fname)
