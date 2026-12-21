@@ -1,5 +1,10 @@
--- Drift V2.4.4 | Christmas SnowToken detector | Continuous post-control steering
+-- Drift V2.5.0 | Christmas SnowToken detector | Continuous post-control steering
 -- Full standalone replacement. Starts OFF.
+-- Only run in the official MM2 main place, including its private servers.
+if game.PlaceId~=142823291 then
+ warn(("[Drift] Unsupported place: %s. Murder Mystery 2 only."):format(tostring(game.PlaceId)))
+ return
+end
 local G = getgenv()
 -- The integrated noclip replaces the standalone FisherNoclipMini controller (credit @ItzOnlyFisher).
 if type(G.FisherNoclipMiniCleanup)=="function" then pcall(G.FisherNoclipMiniCleanup) end
@@ -17,7 +22,7 @@ local PG=P:WaitForChild("PlayerGui")
 local C={FlingHorizontalLimit=90,FlingUpwardLimit=95,FlingAngularLimit=35,FlySpeed=36,FlyTimeout=15,FlyStallSeconds=1.35,FlyProgress=.55,FlyArrivalRadius=.65,FlyArrivalWait=.65,FlyAltitudeTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=10,RetargetInterval=.25,RetargetCooldown=.65,WaypointRadius=1.35,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.85,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.55,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
 local B={Alive=true,Enabled=false,AutoVote=false,MultiVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",PreviewKey="X",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,ToggleKey="RightShift",FloatX=.95,FloatY=.5,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V244_"..os.time()..".txt"
+local fname="Drift/Movement_V250_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 -- Per-account preferences. Collection always starts disabled.
 local HttpService=game:GetService("HttpService")
@@ -79,7 +84,7 @@ local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.4.4]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.5.0]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -88,7 +93,7 @@ end
 local virtualUser
 local gotVirtualUser,service=pcall(function() return game:GetService("VirtualUser") end)
 if gotVirtualUser then virtualUser=service else B.AfkError=tostring(service);log("AFK_ERROR",B.AfkError) end
-local function idlePulse(idleSeconds)
+local function idlePulse(idleSeconds,source)
  if not B.Alive or not B.AntiAFK or os.clock()-B.AfkLastAttempt<45 then return end
  B.AfkLastAttempt=os.clock()
  if not virtualUser then
@@ -100,12 +105,23 @@ local function idlePulse(idleSeconds)
  end)
  if ok then
   B.AfkPulses+=1;B.AfkError=nil
-  log("AFK_PULSE",("Idle %.0fs; pulse %d"):format(tonumber(idleSeconds) or 0,B.AfkPulses))
+  log("AFK_PULSE",("%s; idle %.0fs; call %d"):format(source or "Idled",tonumber(idleSeconds) or 0,B.AfkPulses))
  else
   B.AfkError=tostring(err);log("AFK_ERROR",B.AfkError)
  end
 end
 table.insert(B.Connections,P.Idled:Connect(idlePulse))
+-- Keep an independent maintenance check in case the Idled signal is delayed.
+task.spawn(function()
+ local nextCheck=os.clock()+240
+ while B.Alive do
+  if B.AntiAFK and os.clock()>=nextCheck then
+   idlePulse(0,"Maintenance")
+   nextCheck=os.clock()+(B.AfkError and 60 or 240)
+  end
+  task.wait(5)
+ end
+end)
 local function character()
  local ch=P.Character
  if not ch then return end
@@ -274,7 +290,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV244"
+local bindName="DriftSteerV250"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  local h=character()
@@ -291,7 +307,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV244Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV250Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath or B.LowPerformance then return end
@@ -889,14 +905,20 @@ end
 -- Independent round / bag monitor
  task.spawn(function()
  local lastHolder=nil;local lastBag=0;local lastMap=0;local lowSamples=0
- local visibleSince=nil
+ local visibleSince=nil;local inactiveSince=nil
  while B.Alive do
+  local ok,err=pcall(function()
   local _,root=character()
   local phase=roundUIActive()
   if not phase then
-   visibleSince=nil
-   if B.Round then endRound("Active round UI closed") end
-  elseif not visibleSince then visibleSince=os.clock() end
+   visibleSince=nil;inactiveSince=inactiveSince or os.clock()
+   -- Live movement stops immediately; only latch a finished map after a
+   -- persistent UI disappearance or an explicit dead/lobby state.
+   if B.Round and (not inRound(P) or os.clock()-inactiveSince>=1.25) then endRound("Active round UI closed") end
+  else
+   inactiveSince=nil
+   if not visibleSince then visibleSince=os.clock() end
+  end
   if B.EndedHolder then
    if not B.EndedHolder:IsDescendantOf(WS) then
     B.EndedHolder=nil;B.EndedMap=nil;B.EndedLeftMap=false
@@ -934,12 +956,19 @@ end
     else lowSamples=0 end
    end
   end
+  end)
+  if not ok then
+   B.MonitorErrors=(B.MonitorErrors or 0)+1
+   log("ERROR","Round monitor: "..tostring(err))
+   task.wait(1)
+  end
   task.wait(.2)
  end
 end)
 -- Main worker
  task.spawn(function()
  while B.Alive do
+  local ok,err=pcall(function()
   if B.VoteBusy then task.wait(.2)
   elseif B.LoopTarget or B.Preview or os.clock()<(B.ManualTeleportUntil or 0) then task.wait(.1)
   elseif not B.Enabled then task.wait(.4)
@@ -1001,10 +1030,19 @@ end)
     else task.wait(.3) end
    end
   end
+  end)
+  if not ok then
+   B.WorkerErrors=(B.WorkerErrors or 0)+1
+   B.Serial+=1;B.PathBusy=false;halt();clearVisual()
+   B.FlightRecoveryUntil=os.clock()+1
+   log("ERROR","Farm worker recovered: "..tostring(err))
+   if B.Enabled then B.Status="Recovering from worker error" end
+   task.wait(1)
+  end
   task.wait(.03)
  end
 end)
-task.spawn(function() while B.Alive do task.wait(15);save() end end)
+task.spawn(function() while B.Alive do task.wait(15);if B.Alive then save() end end end)
 -- Direct-map gun discovery: the confirmed object is Workspace.<Map>.GunDrop (Part).
 local function gunOK(gun)
  return gun and gun:IsA("BasePart") and gun.Name=="GunDrop" and gun:IsDescendantOf(WS)
@@ -1500,7 +1538,7 @@ local function buildGUI()
    AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
   round(b,8);return b
  end
- local gui=new("ScreenGui",nil,{Name="DriftV244",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ local gui=new("ScreenGui",nil,{Name="DriftV250",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
  -- Prefer the executor's overlay layer; ordinary PlayerGui remains a fallback.
  local parent
  if type(gethui)=="function" then
@@ -1526,7 +1564,7 @@ local function buildGUI()
  emblem.TextXAlignment=Enum.TextXAlignment.Center
  local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
  logo.TextXAlignment=Enum.TextXAlignment.Center
- label(sidebar,"v2.4.4",20,405,125,22,12,theme.muted)
+ label(sidebar,"v2.5.0",20,405,125,22,12,theme.muted)
  local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
  local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
  title.Active=true;logo.Active=true;emblem.Active=true
@@ -1539,8 +1577,8 @@ local function buildGUI()
  local footerText=label(footer,"Ready",30,0,438,40,13,theme.muted)
  local pages,navs,switches={},{},{}
  local activeTab="Farm"
- for i,name in ipairs({"Farm","Visuals","Player","Target","Voting","Settings"}) do
-  local nav=button(sidebar,name,12,107+(i-1)*47,136,39,theme.side)
+ for i,name in ipairs({"Farm","Visuals","Player","Target","Voting","Premium","Settings"}) do
+  local nav=button(sidebar,name,12,107+(i-1)*41,136,35,theme.side)
   nav.TextXAlignment=Enum.TextXAlignment.Left
   new("UIPadding",nav,{PaddingLeft=UDim.new(0,16)})
   navs[name]=nav
@@ -1876,6 +1914,12 @@ local function buildGUI()
  end
  connect(browseMaps.MouseButton1Click,function() mapPicker.Visible=true;redrawPicker() end)
  connect(backButton.MouseButton1Click,function() mapPicker.Visible=false end)
+ local premium=pages.Premium
+ local premiumCard=new("Frame",premium,{Position=UDim2.fromOffset(0,0),Size=UDim2.fromOffset(484,110),BackgroundColor3=theme.surface,BorderSizePixel=0})
+ round(premiumCard,8);stroke(premiumCard)
+ label(premiumCard,"Premium",13,9,450,28,18,theme.accent,Enum.Font.GothamBold)
+ label(premiumCard,"Not available yet",13,39,450,25,14,theme.white)
+ label(premiumCard,"The current farm remains free while reliability is tested.",13,68,450,25,12,theme.muted)
  local settings=pages.Settings
  local speedRow=new("Frame",settings,{Size=UDim2.fromOffset(484,68),BackgroundColor3=theme.surface,BorderSizePixel=0})
  round(speedRow,8);stroke(speedRow)
@@ -1907,6 +1951,7 @@ local function buildGUI()
  local saveConfig=button(settings,"Save Settings",0,156,236,39,theme.surface);stroke(saveConfig)
  local saveLog=button(settings,"Save Log",248,156,236,39,theme.surface);stroke(saveLog)
  local fileStatus=label(settings,"Preferences are saved per Roblox account.",4,200,475,24,12,theme.muted)
+ local workerStatus=label(settings,"",4,279,475,24,12,theme.muted)
  local keybindButton=button(settings,"Toggle Key: "..B.ToggleKey,0,238,484,39,theme.surface);stroke(keybindButton)
  capturingKey=false
  connect(keybindButton.MouseButton1Click,function()
@@ -2018,7 +2063,8 @@ local function buildGUI()
   browseMaps.Text=("Browse known maps (%d)"):format(#knownMapList())
   if mapPicker.Visible and pickerRevision~=B.MapCatalogRevision then redrawPicker() end
   for i,row in ipairs(mapRows) do local option=B.VoteOptions[i];row.Text=option and (option.Name.."  |  Votes: "..option.Votes) or "—" end
-  afkStatus.Text=not B.AntiAFK and "Anti-AFK disabled" or (B.AfkError and "Anti-AFK error - see movement log" or ("Anti-AFK pulses: "..B.AfkPulses))
+  workerStatus.Text=("Farm recoveries: %d  |  Monitor recoveries: %d"):format(B.WorkerErrors or 0,B.MonitorErrors or 0)
+  afkStatus.Text=not B.AntiAFK and "Anti-AFK disabled" or (B.AfkError and "Anti-AFK error - see movement log" or ("Anti-AFK calls: "..B.AfkPulses))
  end
  refresh()
  task.spawn(function()
@@ -2037,13 +2083,13 @@ function B:Destroy()
  self.Serial+=1;self.ScanSerial+=1;setManualNoclip(false);halt();restoreCharacterCollisions();restorePlayerOverrides()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V2.4.4 stopped");save();saveSettings()
+ log("SHUTDOWN","V2.5.0 stopped");save();saveSettings()
  clearRoleESP();clearGunESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.Gui then self.Gui:Destroy() end
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V2.4.4 ready; starts OFF; steering priority Character+1")
-print("[Drift V2.4.4] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V2.4.4] Log:",fname)
+log("BOT_START","V2.5.0 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.5.0] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.5.0] Log:",fname)
