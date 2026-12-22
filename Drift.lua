@@ -1,4 +1,4 @@
--- Drift V2.6.5 | Christmas SnowToken detector | Target search and Fisher Yeet integration
+-- Drift V2.6.6 | Christmas SnowToken detector | Target search and Fisher Yeet integration
 -- Full standalone replacement. Starts OFF.
 -- Only run in the official MM2 main place, including its private servers.
 if game.PlaceId~=142823291 then
@@ -19,10 +19,10 @@ local UIS=game:GetService("UserInputService")
 local CAS=game:GetService("ContextActionService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
-local C={FlingHorizontalLimit=52,FlingUpwardLimit=78,FlingAngularLimit=18,FlySpeed=36,FlyTimeout=15,FlyStallSeconds=1.35,FlyProgress=.55,FlyArrivalRadius=.65,FlyArrivalWait=.65,FlyAltitudeTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=24,RetargetInterval=.10,RetargetCooldown=.35,WaypointRadius=1.2,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.95,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.25,PathComputeTimeout=3,PickupWait=.65,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
+local C={FlingHorizontalLimit=52,FlingUpwardLimit=78,FlingAngularLimit=18,FlySpeed=36,FlyTimeout=15,FlyStallSeconds=1.35,FlyProgress=.55,FlyArrivalRadius=.65,FlyArrivalWait=.65,FlyAltitudeTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=24,RetargetInterval=.10,RetargetCooldown=.35,WaypointRadius=1.2,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.95,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.25,PathComputeTimeout=3,PickupWait=.65,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=28,EvadeRadius=28,EvadeExitRadius=35,MapGrace=2.5}
 local B={Alive=true,Enabled=false,AutoVote=false,MultiVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,StartupSafety=true,AvoidWhitelist=true,ProtectedPlayers={},AvoidRadius=18,AutoResetFull=false,AutoResetEnd=false,ResetTimerStatus="Timer not detected",EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",PreviewKey="X",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,AimEnabled=false,AimKey="Q",AimStatus="Ready",CrosshairEnabled=false,CrosshairMode="Center",CrosshairColor="White",CrosshairSize=8,CrosshairGap=4,FovOverride=false,CombatFov=70,ToggleKey="RightShift",FloatX=.95,FloatY=.5,HudEnabled=true,HudX=.78,HudY=.06,HudW=248,HudH=205,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V265_"..os.time()..".txt"
+local fname="Drift/Movement_V266_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 -- Per-account preferences. Collection always starts disabled.
 local HttpService=game:GetService("HttpService")
@@ -109,7 +109,7 @@ local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.6.5]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.6.6]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -367,7 +367,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV265"
+local bindName="DriftSteerV266"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  if B.Handoff and (os.clock()>B.Handoff.Expires or B.Serial~=B.Handoff.Serial or not B.Enabled) then halt() end
@@ -386,7 +386,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV265Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV266Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath or B.LowPerformance then return end
@@ -544,7 +544,7 @@ local function findMap(root)
  return chosen,holder
 end
 local function resetRound(reason)
- B.Serial+=1;halt();if B.ClearStartupSafety then B.ClearStartupSafety() end;B.Full=false;B.FullCount=nil;B.Count=nil;B.KnownMurderer=nil;B.Danger=nil;B.LastDangerCheck=0;B.LastEquipTry=0;B.FlightExpectedY=nil;B.FlightRecoveryUntil=nil;B.LastFlightClearance=nil;B.FlightNoRouteReason=nil;B.PriorityCoin=nil;B.LastSwitch=0;B.BadCoins={};B.CoinFailures={};B.RoundOutside=false;B.BagCapacity=nil;B.LastObservedCount=nil;B.BadPoints={};B.Points={};B.Scanned=nil;B.ScanSerial+=1;B.Scanning=false;clearVisual();B.Stats.Resets+=1
+ B.Serial+=1;halt();if B.ClearStartupSafety then B.ClearStartupSafety() end;B.Full=false;B.FullCount=nil;B.Count=nil;B.KnownMurderer=nil;B.Danger=nil;B.LastDangerCheck=0;B.Evading=false;B.LastEquipTry=0;B.FlightExpectedY=nil;B.FlightRecoveryUntil=nil;B.LastFlightClearance=nil;B.FlightNoRouteReason=nil;B.PriorityCoin=nil;B.LastSwitch=0;B.BadCoins={};B.CoinFailures={};B.RoundOutside=false;B.BagCapacity=nil;B.LastObservedCount=nil;B.BadPoints={};B.Points={};B.Scanned=nil;B.ScanSerial+=1;B.Scanning=false;clearVisual();B.Stats.Resets+=1
  if B.ResetCountdown then B.ResetCountdown() end
  B.Mode=B.Enabled and "COLLECT" or "IDLE";B.Status="New round";log("ROUND_RESET",reason)
 end
@@ -687,12 +687,18 @@ local function weaponKind(tool)
  if n:find("gun",1,true) or n:find("revolver",1,true) or n:find("pistol",1,true) then return "Gun" end
 end
 local function danger(root)
- if not B.AvoidMurderer or roleOf(P)=="murderer" then return nil end
+ if not B.AvoidMurderer or roleOf(P)=="murderer" then B.Evading=false;return nil end
  local known=B.KnownMurderer
- if known and (not known.Parent or not inRound(known) or (roleOf(known)~=nil and roleOf(known)~="murderer")) then
+ local function hasKnife(other)
+  local ch=other and other.Character
+  if not ch then return false end
+  for _,tool in ipairs(ch:GetChildren()) do if weaponKind(tool)=="Knife" then return true end end
+  return false
+ end
+ if known and (not known.Parent or not inRound(known) or (roleOf(known)~=nil and roleOf(known)~="murderer" and not hasKnife(known))) then
   B.KnownMurderer=nil;known=nil
  end
- if not known and os.clock()-B.LastDangerCheck>=.35 then
+ if not known and os.clock()-B.LastDangerCheck>=.12 then
   B.LastDangerCheck=os.clock()
   -- Prefer the confirmed replicated role attribute, even if the knife is holstered.
   for _,other in ipairs(Players:GetPlayers()) do
@@ -702,7 +708,7 @@ local function danger(root)
   end
   if not known then
    for _,other in ipairs(Players:GetPlayers()) do
-    if other~=P and inRound(other) and roleOf(other)==nil and other.Character then
+    if other~=P and inRound(other) and other.Character then
      for _,tool in ipairs(other.Character:GetChildren()) do
       if weaponKind(tool)=="Knife" then
        known=other;B.KnownMurderer=other;log("MURDERER_SEEN",other.Name.." (weapon fallback)");break
@@ -718,6 +724,14 @@ local function danger(root)
  local h=ch and ch:FindFirstChildOfClass("Humanoid")
  if not r or not h or h.Health<=0 then return nil end
  return {Position=r.Position,Distance=(r.Position-root.Position).Magnitude,Knife=true,Name=known.Name}
+end
+-- Escape starts immediately on proximity and resumes collection only after separation.
+function B.NeedsEvade(root)
+ local threat=danger(root)
+ if not threat then B.Evading=false;return false end
+ if threat.Distance<C.EvadeRadius then B.Evading=true
+ elseif threat.Distance>=C.EvadeExitRadius then B.Evading=false end
+ return B.Evading,threat
 end
 -- Respect explicitly selected players, using only their current visible character positions.
 do
@@ -771,8 +785,14 @@ local function stepSafe(root,position)
  if B.ProtectedPoint(position,root.Position) then return false end
  local threat=danger(root)
  if not threat then return true end
+ local segment=position-root.Position
+ local t=segment.Magnitude>.01 and math.clamp((threat.Position-root.Position):Dot(segment)/segment:Dot(segment),0,1) or 0
+ local nearest=root.Position+segment*t
  local d=(position-threat.Position).Magnitude
- return not (threat.Distance<C.ThreatClearance and d<threat.Distance-.75)
+ if threat.Distance<C.ThreatClearance then
+  return d>=threat.Distance-.1 and (root.Position-threat.Position):Dot(segment)>=-.1
+ end
+ return (nearest-threat.Position).Magnitude>=C.ThreatClearance
 end
 local function equipWhenFull()
  if not B.EquipFull then return nil end
@@ -881,7 +901,7 @@ local function primeNextWalk(opt,root,s,target)
  if not nearest then return end
  opt.Planning=true
  task.spawn(function()
-  local function valid() return not opt.Closed and not opt.Invalid and live(s) and B.Mode=="COLLECT" and B.MovementMode=="WALK" end
+  local function valid() return not opt.Closed and not opt.Invalid and live(s) and B.Mode=="COLLECT" and B.MovementMode=="WALK" and not B.NeedsEvade(root) end
   local ok,points=pcall(function()
    if not valid() or not coinOK(nearest,opt.Holder) then return end
    if best<=18 and lineClear(start,nearest.Position,opt.Holder) then return direct(start,nearest.Position) end
@@ -967,13 +987,13 @@ local function selectCoin(root,holder,s,exclude)
  table.sort(list,function(a,b) return a.d<b.d end)
  local tries=0
  for _,entry in ipairs(list) do
-  if not live(s) then return end
+  if not live(s) or B.NeedsEvade(root) then return end
   local coin=entry.coin
   if not coinOK(coin,holder) then continue end
   if (root.Position-coin.Position).Magnitude<=12 and math.abs(root.Position.Y-coin.Position.Y)<=3.5 and lineClear(root.Position,coin.Position,holder) then return coin,direct(root.Position,coin.Position) end
   if tries>=C.MaxAttempts then break end
   tries+=1
-  local points,why=route(root.Position,coin.Position,s,false,coin,holder)
+  local points,why=route(root.Position,coin.Position,s,false,coin,holder,function() return not B.NeedsEvade(root) end)
   if points and coinOK(coin,holder) and live(s) then return coin,points end
   if why~="cancelled" and live(s) then deferCoin(coin,why,why=="path timeout" and 6 or 3);log("PATH_REJECTED",why) end
   if why=="path timeout" then return end
@@ -983,7 +1003,7 @@ end
 tryHandoff=function(opt,s)
  if not opt or opt.Survival or not live(s) or B.Mode~="COLLECT" then return false end
  local _,root=character()
- if not root then return false end
+ if not root or B.NeedsEvade(root) then return false end
  local cached=B.Handoff
  if cached and cached.Coin~=opt.Coin and cached.Serial==s and cached.Holder==opt.Holder and os.clock()<=cached.Expires and coinOK(cached.Coin,opt.Holder) and targetSafe(root,cached.Coin.Position) and stepSafe(root,cached.Coin.Position) then return true end
  local nextCoin,points,flight,plan
@@ -1076,6 +1096,7 @@ local function flyFollow(points,target,s,opt)
   if not live(s) or B.MovementMode~="FLY" or B.Mode~="COLLECT" then break end
   local nh,nr,nc=character()
   if not nh or nc~=ch or nr~=r then halt();return "CHARACTER_CHANGED" end
+  if B.NeedsEvade(r) then halt();log("EVADE_INTERRUPT","Threat approached during flight");return "DANGER" end
   if opt.Invalid or not coinOK(opt.Coin,opt.Holder) then
    finishTarget(opt,s)
    if (r.Position-finalGoal).Magnitude<=3.5 then return "TARGET_REMOVED_NEAR" end
@@ -1174,8 +1195,10 @@ local function follow(points,target,s,opt)
   if opt.Evade then
    if B.Mode~="COLLECT" then halt();return "MODE_CHANGED" end
    local threat=danger(r)
-   if not threat or threat.Distance>=C.ThreatClearance+5 then halt();return "SAFE" end
+   if not threat or threat.Distance>=C.EvadeExitRadius then B.Evading=false;halt();return "SAFE" end
+   if (target-threat.Position).Magnitude<threat.Distance-.5 then halt();return "THREAT_MOVED" end
   elseif B.Mode~="COLLECT" then halt();return "MODE_CHANGED"
+  elseif B.NeedsEvade(r) then halt();log("EVADE_INTERRUPT","Threat approached during walk");return "DANGER"
   elseif opt.Invalid or not coinOK(opt.Coin,opt.Holder) then
    finishTarget(opt,s)
    if dist(r.Position,target)<=2.5 and math.abs(r.Position.Y-target.Y)<4 then return "TARGET_REMOVED_NEAR" end
@@ -1210,7 +1233,7 @@ local function follow(points,target,s,opt)
    repeat
     if not live(s) or B.Mode~="COLLECT" then halt();return "CANCELLED" end
     if opt.Invalid or not coinOK(opt.Coin,opt.Holder) then finishTarget(opt,s);return "TARGET_REMOVED_NEAR" end
-    if not targetSafe(r,opt.Coin.Position) then halt();return "DANGER" end
+    if B.NeedsEvade(r) or not targetSafe(r,opt.Coin.Position) then halt();return "DANGER" end
     local remaining=flat(target-r.Position)
     if os.clock()<passUntil and (r.Position-passOrigin).Magnitude<2.8 and approach.Magnitude>.05 and stepSafe(r,r.Position+approach*2) then
      if remaining.Magnitude>.25 and remaining.Unit:Dot(approach)>.2 then approach=remaining.Unit end
@@ -1260,7 +1283,7 @@ local function follow(points,target,s,opt)
   end
   wp=points[index]
   local aim=wp and wp.Position or target
-  if not opt.Evade and not stepSafe(r,aim) then halt();log("EVADE","Murderer near route");return "DANGER" end
+  if not stepSafe(r,aim) then halt();log("EVADE","Unsafe movement segment");return opt.Evade and "THREAT_MOVED" or "DANGER" end
   local delta=flat(aim-r.Position)
   if delta.Magnitude>.05 then
    local direction=delta.Unit
@@ -1319,7 +1342,7 @@ local function selectEscape(root,s)
  local floor=mapFloor(root.Position)
  if not threat or not floor then return end
  local candidates={}
- for _,radius in ipairs({14,24}) do
+ for _,radius in ipairs({8,12,18,24}) do
   for i=0,7 do
    local angle=i*math.pi/4
    local pos=root.Position+Vector3.new(math.cos(angle)*radius,0,math.sin(angle)*radius)
@@ -1327,19 +1350,42 @@ local function selectEscape(root,s)
    local safeDistance=(pos-threat.Position).Magnitude
    local away=flat(root.Position-threat.Position)
    local move=flat(pos-root.Position)
-   if surface and math.abs(surface-floor)<2 and safeDistance>threat.Distance+6 and (away.Magnitude<.1 or move.Unit:Dot(away.Unit)>.15) then
+   if surface and math.abs(surface-floor)<2 and safeDistance>threat.Distance+4 and (away.Magnitude<.1 or move.Unit:Dot(away.Unit)>.15) then
     table.insert(candidates,{Point=pos,Score=safeDistance})
    end
   end
  end
  table.sort(candidates,function(a,b) return a.Score>b.Score end)
- for i=1,math.min(#candidates,4) do
+ for _,candidate in ipairs(candidates) do
   if not live(s) then return end
-  local point=candidates[i].Point
-  if lineClear(root.Position,point,B.Coins) then return point,direct(root.Position,point) end
-  local points=route(root.Position,point,s)
-  if points then return point,points end
+  local point=candidate.Point
+  if not B.ProtectedPoint(point,root.Position) and lineClear(root.Position,point,B.Coins) then
+   local offset=flat(point-root.Position);local supported=true
+   for d=2,offset.Magnitude,2 do local y=mapFloor(root.Position+offset.Unit*d);if not y or math.abs(y-floor)>1.5 then supported=false;break end end
+   if supported then return point,direct(root.Position,point) end
+  end
  end
+ for i=1,math.min(#candidates,3) do
+  if not live(s) or not B.NeedsEvade(root) then return end
+  local point=candidates[i].Point
+  if not B.ProtectedPoint(point) then
+   local points=route(root.Position,point,s,false,nil,nil,function() return B.NeedsEvade(root) end)
+   if points then return point,points end
+  end
+ end
+end
+function B.RunEscape(root,s)
+ halt()
+ B.Status="Avoiding murderer"
+ local _,actualRoot=character()
+ if actualRoot then root=actualRoot end
+ local target,escapePoints=selectEscape(root,s)
+ if target and live(s) then
+  log("EVADE","Moving away before collecting")
+  local ok,result=pcall(follow,escapePoints,target,s,{Survival=true,Evade=true})
+  if ok then log("EVADE_END",result) else halt();log("ERROR",result) end
+  clearVisual()
+ else B.Status="Murderer nearby - no safe route";task.wait(.12) end
 end
 -- Auto reset is optional, once per character. Timer reset needs a verified countdown.
 do
@@ -1588,16 +1634,18 @@ end)
      local weapon=equipWhenFull()
      B.Status=weapon and ("Bag full - "..weapon.." equipped") or "Bag full - waiting"
      task.wait(.6)
+    elseif B.Mode=="COLLECT" and B.NeedsEvade(root) then
+     B.RunEscape(root,s)
     elseif B.Mode=="COLLECT" then
      local coin,points,flightRoute=selectCoin(root,B.Coins,s)
-     if coin and live(s) and coinOK(coin,B.Coins) then
+     if coin and live(s) and coinOK(coin,B.Coins) and not B.NeedsEvade(root) then
       B.Stats.Routes+=1;B.Status=flightRoute and "Flying to snow tokens (noclip)" or "Collecting snow tokens";log("TARGET_SELECTED",("distance=%.1f movement=%s rootY=%.1f coinY=%.1f"):format(dist(root.Position,coin.Position),flightRoute and "FLY" or "WALK",root.Position.Y,coin.Position.Y))
       local ok,result,nextCoin=followWatched(points,coin,B.Coins,s,flightRoute)
       if ok and result=="STUCK" and not flightRoute and live(s) and coinOK(coin,B.Coins) then
        local _,retryRoot=character()
-       if retryRoot then
+       if retryRoot and not B.NeedsEvade(retryRoot) then
         B.Stats.Repath+=1;B.Status="Recalculating route";log("REPATH","Stuck; retrying current token")
-        local retryPoints=route(retryRoot.Position,coin.Position,s,true,coin,B.Coins)
+        local retryPoints=route(retryRoot.Position,coin.Position,s,true,coin,B.Coins,function() return not B.NeedsEvade(retryRoot) end)
         if retryPoints and live(s) and coinOK(coin,B.Coins) then
          ok,result,nextCoin=followWatched(retryPoints,coin,B.Coins,s,false)
         end
@@ -1621,15 +1669,8 @@ end)
       clearVisual()
      else
       if B.Flight or B.Moving or B.Handoff then halt() end
-      local threat=danger(root)
-      if live(s) and threat and threat.Distance<C.EvadeRadius then
-       local target,escapePoints=selectEscape(root,s)
-       if target and live(s) then
-        B.FlightExpectedY=nil;B.Status="Avoiding murderer";log("EVADE","Moving away")
-        local ok,result=pcall(follow,escapePoints,target,s,{Survival=true,Evade=true})
-        if ok then log("EVADE_END",result) else halt();log("ERROR",result) end
-        clearVisual()
-       else B.Status="Murderer nearby - waiting";task.wait(.45) end
+      if live(s) and B.NeedsEvade(root) then
+       B.RunEscape(root,s)
       else
        if B.Enabled then
         if B.MovementMode=="FLY" and os.clock()<(B.FlightRecoveryUntil or 0) then B.Status="Flight recovering: height changed"
@@ -2128,7 +2169,7 @@ end))
 -- One-shot camera alignment uses normal Tool activation only.
 -- No persistent camera lock, remote interception or through-wall firing.
 do
- local shotBind="DriftVisibleShotV265"
+ local shotBind="DriftVisibleShotV266"
  local function status(message)
   B.AimStatus=message
   log("VISIBLE_SHOT",message)
@@ -2236,7 +2277,7 @@ local function buildGUI()
    AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
   round(b,8);return b
  end
- local gui=new("ScreenGui",nil,{Name="DriftV265",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ local gui=new("ScreenGui",nil,{Name="DriftV266",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
  -- Prefer the executor's overlay layer; ordinary PlayerGui remains a fallback.
  local parent
  if type(gethui)=="function" then
@@ -2262,7 +2303,7 @@ local function buildGUI()
  emblem.TextXAlignment=Enum.TextXAlignment.Center
  local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
  logo.TextXAlignment=Enum.TextXAlignment.Center
- label(sidebar,"v2.6.5",20,405,125,22,12,theme.muted)
+ label(sidebar,"v2.6.6",20,405,125,22,12,theme.muted)
  local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
  local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
  title.Active=true;logo.Active=true;emblem.Active=true
@@ -2925,7 +2966,7 @@ local function buildGUI()
   end
   local header=hudText(hud,"Header","≈ DRIFT",.055,.025,.59,.13,Enum.TextXAlignment.Left,theme.accent,20)
   header.Font=Enum.Font.GothamBold;header.Active=true
-  hudText(hud,"Version","v2.6.5",.65,.025,.29,.13,Enum.TextXAlignment.Right,theme.muted,12)
+  hudText(hud,"Version","v2.6.6",.65,.025,.29,.13,Enum.TextXAlignment.Right,theme.muted,12)
   new("Frame",hud,{Position=UDim2.fromScale(.05,.17),Size=UDim2.new(.90,0,0,1),BackgroundColor3=theme.line,BorderSizePixel=0,ZIndex=31})
   local values={}
   for i,name in ipairs({"Noclip","Auto Farm","Aim Assist","Anti-Fling","Players"}) do
@@ -2994,7 +3035,7 @@ local function buildGUI()
    if not lastScreen or lastScreen.X~=w or lastScreen.Y~=h then geometry() end
    local noclip=B.ManualNoclip or B.Flight~=nil
    setValue("Noclip",B.Flight and "AUTO" or ((noclip and "ON" or "OFF").." ["..B.NoclipKey.."]"),noclip and theme.accent or theme.muted)
-   local farm=B.Enabled and (B.Full and "Bag full" or (B.StartupMoving and "Startup safety" or not B.Round and "Waiting" or (B.MovementMode=="FLY" and "Flying" or "Walking"))) or "Paused"
+   local farm=B.Enabled and (B.Full and "Bag full" or (B.Evading and "Avoiding" or B.StartupMoving and "Startup safety" or not B.Round and "Waiting" or (B.MovementMode=="FLY" and "Flying" or "Walking"))) or "Paused"
    setValue("Auto Farm",farm,B.Enabled and (B.Full and theme.amber or theme.accent) or theme.muted)
    setValue("Aim Assist",B.AimEnabled and ("ON ["..B.AimKey.."]") or "OFF",B.AimEnabled and theme.accent or theme.muted)
    local recent=B.AntiFling and os.clock()-B.LastFlingLog<2.5
@@ -3136,7 +3177,7 @@ function B:Destroy()
  self.Serial+=1;self.ScanSerial+=1;setManualNoclip(false);halt();restoreCharacterCollisions();restorePlayerOverrides()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V2.6.5 stopped");save();saveSettings()
+ log("SHUTDOWN","V2.6.6 stopped");save();saveSettings()
  clearRoleESP();clearGunESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.HudGui then self.HudGui:Destroy() end
@@ -3144,6 +3185,6 @@ function B:Destroy()
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V2.6.5 ready; starts OFF; steering priority Character+1")
-print("[Drift V2.6.5] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V2.6.5] Log:",fname)
+log("BOT_START","V2.6.6 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.6.6] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.6.6] Log:",fname)
