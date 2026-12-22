@@ -1,4 +1,4 @@
--- Drift V2.6.10 | Christmas SnowToken detector | Target search and Fisher Yeet integration
+-- Drift V2.7.0 | Christmas SnowToken detector | Target search and Fisher Yeet integration
 -- Full standalone replacement. Starts OFF.
 -- Only run in the official MM2 main place, including its private servers.
 if game.PlaceId~=142823291 then
@@ -22,7 +22,7 @@ local PG=P:WaitForChild("PlayerGui")
 local C={FlingHorizontalLimit=52,FlingUpwardLimit=78,FlingAngularLimit=18,FlySpeed=36,FlyTimeout=15,FlyStallSeconds=1.35,FlyProgress=.55,FlyArrivalRadius=.65,FlyArrivalWait=.65,FlyAltitudeTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=24,RetargetInterval=.10,RetargetCooldown=.35,WaypointRadius=1.2,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.95,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.25,PathComputeTimeout=3,PickupWait=.65,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=28,EvadeRadius=28,EvadeExitRadius=35,MapGrace=2.5}
 local B={Alive=true,Enabled=false,AutoVote=false,MultiVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,StartupSafety=true,AvoidWhitelist=true,ProtectedPlayers={},AvoidRadius=18,AutoResetFull=false,AutoResetEnd=false,ResetTimerStatus="Timer not detected",EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",PreviewKey="X",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,AimEnabled=false,AimKey="Q",AimStatus="Ready",CrosshairEnabled=false,CrosshairMode="Center",CrosshairColor="White",CrosshairSize=8,CrosshairGap=4,FovOverride=false,CombatFov=70,ToggleKey="RightShift",FloatX=.95,FloatY=.5,HudEnabled=true,HudX=.78,HudY=.06,HudW=248,HudH=205,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V2610_"..os.time()..".txt"
+local fname="Drift/Movement_V270_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 -- Per-account preferences. Collection always starts disabled.
 local HttpService=game:GetService("HttpService")
@@ -35,7 +35,21 @@ local function knownMapList()
  table.sort(list,function(a,b) return a:lower()<b:lower() end)
  return list
 end
-local settingsKeys={"AutoVote","MultiVote","ShowPath","GunESP","AutoGrabGun","RoleESP","ShowNames","ShowHighlights","AvoidMurderer","EquipFull","LowPerformance","AntiAFK","AntiFling","WalkOverride","JumpOverride","CrosshairEnabled","FovOverride","AimEnabled","HudEnabled","AvoidWhitelist","AutoResetFull","AutoResetEnd","StartupSafety"}
+-- Farming method registry. Persist stable IDs; the legacy TELEPORT value remains
+-- an alias for the previous Flight preference, not the newly selectable mode.
+B.Methods={{"WALK","Legit"},{"SMART","Smart Walk"},{"FLY","Flight"},{"TWEEN","Tween"},{"GLIDE","Glide"},{"INSTANT","Teleport"},{"FLOAT","Floating"},{"HYBRID","Hybrid"},{"CURVE","Curved"}}
+B.TargetMethods={{"Nearest","Nearest"},{"Random","Random"},{"Planned","Planned Route"},{"Adaptive","Adaptive"}}
+B.TargetMode="Nearest";B.CollectionDelay=0;B.HeightOffset=.5;B.RecoverStuck=true
+function B.IsAirMode(value) return value~="WALK" and value~="SMART" end
+function B.MethodLabel(value)
+ for _,entry in ipairs(B.Methods) do if entry[1]==value then return entry[2] end end
+ return "Legit"
+end
+function B.TargetLabel(value)
+ for _,entry in ipairs(B.TargetMethods) do if entry[1]==value then return entry[2] end end
+ return "Nearest"
+end
+local settingsKeys={"AutoVote","MultiVote","ShowPath","GunESP","AutoGrabGun","RoleESP","ShowNames","ShowHighlights","AvoidMurderer","EquipFull","LowPerformance","AntiAFK","AntiFling","WalkOverride","JumpOverride","CrosshairEnabled","FovOverride","AimEnabled","HudEnabled","AvoidWhitelist","AutoResetFull","AutoResetEnd","StartupSafety","RecoverStuck"}
 local function loadSettings()
  if type(readfile)~="function" then return end
  local ok,data=pcall(function()
@@ -44,8 +58,14 @@ local function loadSettings()
  end)
  if not ok or type(data)~="table" then return end
  for _,key in ipairs(settingsKeys) do if type(data[key])=="boolean" then B[key]=data[key] end end
- if data.MovementMode=="WALK" or data.MovementMode=="FLY" then B.MovementMode=data.MovementMode
- elseif data.MovementMode=="TELEPORT" then B.MovementMode="FLY" end
+ for _,entry in ipairs(B.Methods) do if data.MovementMode==entry[1] then B.MovementMode=entry[1];break end end
+ if data.MovementMode=="TELEPORT" then B.MovementMode="FLY" end
+ for _,entry in ipairs(B.TargetMethods) do if data.TargetMode==entry[1] then B.TargetMode=entry[1];break end end
+ if type(data.FarmWalkSpeed)=="number" then B.FarmWalkSpeed=math.clamp(math.floor(data.FarmWalkSpeed+.5),8,80) end
+ if type(data.CollectionDelay)=="number" then B.CollectionDelay=math.clamp(data.CollectionDelay,0,3) end
+ if type(data.SearchRadius)=="number" then C.MaxDistance=math.clamp(data.SearchRadius,20,300) end
+ if type(data.HeightOffset)=="number" then B.HeightOffset=math.clamp(data.HeightOffset,-.75,1.5) end
+ if type(data.TargetTimeout)=="number" then B.CustomTimeout=math.clamp(data.TargetTimeout,5,60);C.TargetTimeout=B.CustomTimeout;C.FlyTimeout=B.CustomTimeout end
  if type(data.FlySpeed)=="number" then C.FlySpeed=math.clamp(data.FlySpeed,12,60) end
  if type(data.ToggleKey)=="string" then
   local valid,key=pcall(function() return Enum.KeyCode[data.ToggleKey] end)
@@ -99,7 +119,7 @@ local function loadSettings()
 end
 local function saveSettings()
  if type(writefile)~="function" then return false end
- local data={MovementMode=B.MovementMode,FlySpeed=C.FlySpeed,ToggleKey=B.ToggleKey,NoclipKey=B.NoclipKey,PreviewKey=B.PreviewKey,AimKey=B.AimKey,WalkSpeed=B.WalkSpeed,JumpPower=B.JumpPower,CrosshairMode=B.CrosshairMode,CrosshairColor=B.CrosshairColor,CrosshairSize=B.CrosshairSize,CrosshairGap=B.CrosshairGap,CombatFov=B.CombatFov,PreferredMaps=B.PreferredMaps,KnownMaps=knownMapList(),FloatX=B.FloatX,FloatY=B.FloatY,HudX=B.HudX,HudY=B.HudY,HudW=B.HudW,HudH=B.HudH,AvoidRadius=B.AvoidRadius,ProtectedPlayers=B.ProtectedPlayers}
+ local data={MovementMode=B.MovementMode,TargetMode=B.TargetMode,FarmWalkSpeed=B.FarmWalkSpeed,CollectionDelay=B.CollectionDelay,SearchRadius=C.MaxDistance,HeightOffset=B.HeightOffset,TargetTimeout=B.CustomTimeout,FlySpeed=C.FlySpeed,ToggleKey=B.ToggleKey,NoclipKey=B.NoclipKey,PreviewKey=B.PreviewKey,AimKey=B.AimKey,WalkSpeed=B.WalkSpeed,JumpPower=B.JumpPower,CrosshairMode=B.CrosshairMode,CrosshairColor=B.CrosshairColor,CrosshairSize=B.CrosshairSize,CrosshairGap=B.CrosshairGap,CombatFov=B.CombatFov,PreferredMaps=B.PreferredMaps,KnownMaps=knownMapList(),FloatX=B.FloatX,FloatY=B.FloatY,HudX=B.HudX,HudY=B.HudY,HudW=B.HudW,HudH=B.HudH,AvoidRadius=B.AvoidRadius,ProtectedPlayers=B.ProtectedPlayers}
  for _,key in ipairs(settingsKeys) do data[key]=B[key] end
  return pcall(function() writefile(configPath,HttpService:JSONEncode(data)) end)
 end
@@ -109,7 +129,7 @@ local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" or tag=="STARTUP_STATE" then print("[Drift V2.6.10]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" or tag=="STARTUP_STATE" then print("[Drift V2.7.0]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -172,9 +192,11 @@ local function updatePlayerOverrides()
  if not h then return end
  if not movementOriginals then movementOriginals={Humanoid=h} end
  local state=movementOriginals
- if B.WalkOverride then
+ local farmSpeed=B.Enabled and B.Mode=="COLLECT" and (not B.IsAirMode(B.MovementMode) or (B.MovementMode=="HYBRID" and not B.Flight)) and B.FarmWalkSpeed
+ local desiredWalk=farmSpeed or (B.WalkOverride and B.WalkSpeed)
+ if desiredWalk then
   if state.Walk==nil then state.Walk=h.WalkSpeed end
-  if h.WalkSpeed~=B.WalkSpeed then h.WalkSpeed=B.WalkSpeed end
+  if h.WalkSpeed~=desiredWalk then h.WalkSpeed=desiredWalk end
  elseif state.Walk~=nil then h.WalkSpeed=state.Walk;state.Walk=nil end
  if B.JumpOverride then
   if not state.Jump then state.Jump={Height=h.JumpHeight,Power=h.JumpPower,UsePower=h.UseJumpPower} end
@@ -358,6 +380,7 @@ table.insert(B.Connections,RS.PreSimulation:Connect(enforceNoclip))
 table.insert(B.Connections,RS.Heartbeat:Connect(enforceNoclip))
 table.insert(B.Connections,P.CharacterAdded:Connect(function()
  setManualNoclip(false);restoreFlight();restoreCharacterCollisions();restorePlayerOverrides()
+ if B.OnFarmRespawn then B.OnFarmRespawn() else B.Serial+=1;B.Moving=false;B.Handoff=nil;B.Desired=Vector3.zero end
 end))
 local function halt()
  restoreFlight()
@@ -367,7 +390,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV2610"
+local bindName="DriftSteerV270"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  if B.Handoff and (os.clock()>B.Handoff.Expires or B.Serial~=B.Handoff.Serial or not B.Enabled) then halt() end
@@ -386,7 +409,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV2610Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV270Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath or B.LowPerformance then return end
@@ -560,6 +583,10 @@ local function endRound(reason)
  resetRound(reason)
  B.Mode="IDLE";B.Status="Waiting for next round"
  log("ROUND_ENDED",reason);save()
+end
+B.OnFarmRespawn=function()
+ if B.Round or B.Coins then endRound("Character respawn")
+ else B.Serial+=1;halt();if B.ClearStartupSafety then B.ClearStartupSafety() end end
 end
 table.insert(B.Connections,P:GetAttributeChangedSignal("Alive"):Connect(function()
  if not inRound(P) then endRound("Alive=false")
@@ -854,6 +881,7 @@ local function flightTargetFloor(coin)
  end
 end
 local function nearbyCoin(root,holder,current,flightMode)
+ if B.TargetMode=="Random" or B.TargetMode=="Planned" or B.MovementMode=="INSTANT" then return end
  if not coinOK(current,holder) then return end
  local currentDistance=(current.Position-root.Position).Magnitude
  if currentDistance<3 then return end
@@ -861,7 +889,7 @@ local function nearbyCoin(root,holder,current,flightMode)
  for _,coin in ipairs(holder:GetChildren()) do
   if coin~=current and coinOK(coin,holder) and os.clock()>=(B.BadCoins[coin] or 0) and targetSafe(root,coin.Position) then
    local d=(coin.Position-root.Position).Magnitude
-   if d<=C.RetargetRadius and d+math.max(2,currentDistance*.2)<currentDistance and d<bestDistance then
+   if d<=math.min(C.RetargetRadius,C.MaxDistance) and d+math.max(2,currentDistance*.2)<currentDistance and d<bestDistance then
     if (flightMode and flightTargetFloor(coin)) or (not flightMode and math.abs(coin.Position.Y-root.Position.Y)<=3.5 and lineClear(root.Position,coin.Position,holder)) then best,bestDistance=coin,d end
    end
   end
@@ -884,7 +912,7 @@ local function preparedWalk(root,holder,plan)
 end
 -- Plan the next token while the current walk is still running.
 local function primeNextWalk(opt,root,s,target)
- if opt.Survival or opt.Closed or opt.Invalid or opt.Planning or not live(s) then return end
+ if opt.Survival or opt.Closed or opt.Invalid or opt.Planning or not live(s) or B.TargetMode=="Random" or B.TargetMode=="Planned" or B.MovementMode=="HYBRID" then return end
  if opt.NextPlan and coinOK(opt.NextPlan.Coin,opt.Holder) then return end
  local floor=mapFloor(target)
  local currentFloor=mapFloor(root.Position)
@@ -901,7 +929,7 @@ local function primeNextWalk(opt,root,s,target)
  if not nearest then return end
  opt.Planning=true
  task.spawn(function()
-  local function valid() return not opt.Closed and not opt.Invalid and live(s) and B.Mode=="COLLECT" and B.MovementMode=="WALK" and not B.NeedsEvade(root) end
+  local function valid() return not opt.Closed and not opt.Invalid and live(s) and B.Mode=="COLLECT" and not B.IsAirMode(B.MovementMode) and not B.NeedsEvade(root) end
   local ok,points=pcall(function()
    if not valid() or not coinOK(nearest,opt.Holder) then return end
    if best<=18 and lineClear(start,nearest.Position,opt.Holder) then return direct(start,nearest.Position) end
@@ -915,15 +943,50 @@ local function primeNextWalk(opt,root,s,target)
   end
  end)
 end
-local function selectCoin(root,holder,s,exclude)
+-- Shared ranking; planned lookahead is bounded to 12 candidates for multi-client use.
+function B.RankTargets(list,root)
+ if B.TargetMode=="Random" then
+  for i=#list,2,-1 do local j=math.random(i);list[i],list[j]=list[j],list[i] end
+  return
+ end
+ table.sort(list,function(a,b) return a.d<b.d end)
+ if B.TargetMode=="Planned" or B.TargetMode=="Adaptive" then
+  local n=math.min(#list,12)
+  local shortlist={}
+  for i=1,n do
+   local entry=list[i];local score=entry.d
+   if B.TargetMode=="Planned" then
+    local onward=math.huge
+    for j=1,n do if j~=i then onward=math.min(onward,(entry.coin.Position-list[j].coin.Position).Magnitude) end end
+    if onward<math.huge then score=score+.6*onward end
+   end
+   if B.TargetMode=="Adaptive" then
+    score=score+math.abs(entry.coin.Position.Y-root.Position.Y)*.4
+    score=score+((B.CoinFailures or {})[entry.coin] or 0)*6
+    if not B.IsAirMode(B.MovementMode) and entry.d<=20 and not lineClear(root.Position,entry.coin.Position,entry.coin.Parent) then score=score+8 end
+   end
+   entry.rank=score;table.insert(shortlist,entry)
+  end
+  table.sort(shortlist,function(a,b) return a.rank<b.rank end)
+  for i=1,n do list[i]=shortlist[i] end
+ end
+end
+local function selectCoin(root,holder,s,exclude,forceWalk)
+ local air=not forceWalk and B.IsAirMode(B.MovementMode)
+ if B.MovementMode=="HYBRID" and not forceWalk then
+  -- Try nearby ordinary walking routes first; use flight only if no such target is available.
+  for _,coin in ipairs(holder:GetChildren()) do
+   if coin~=exclude and coinOK(coin,holder) and os.clock()>=(B.BadCoins[coin] or 0) and (coin.Position-root.Position).Magnitude<=math.min(12,C.MaxDistance) and targetSafe(root,coin.Position) and stepSafe(root,coin.Position) and lineClear(root.Position,coin.Position,holder) then air=false;break end
+  end
+ end
  if not exclude and B.Handoff then
   local handoff=B.Handoff;B.Handoff=nil
   if live(s) and handoff.Serial==s and os.clock()<=handoff.Expires and handoff.Holder==holder and coinOK(handoff.Coin,holder) and targetSafe(root,handoff.Coin.Position) then
-   if handoff.Flight and B.MovementMode=="FLY" and B.Map then
+   if handoff.Flight and air and B.Map then
     local ok,box,size=pcall(function() return B.Map:GetBoundingBox() end)
     local points=ok and directFlight(root,handoff.Goal,box,size)
     if points then return handoff.Coin,points,true end
-   elseif not handoff.Flight and B.MovementMode=="WALK" and stepSafe(root,handoff.Coin.Position) then
+   elseif not handoff.Flight and not air and stepSafe(root,handoff.Coin.Position) then
     local points=preparedWalk(root,holder,handoff.Plan)
     if points then return handoff.Coin,points end
     if (root.Position-handoff.Coin.Position).Magnitude<=18 and lineClear(root.Position,handoff.Coin.Position,holder) then return handoff.Coin,direct(root.Position,handoff.Coin.Position) end
@@ -931,7 +994,7 @@ local function selectCoin(root,holder,s,exclude)
   end
   halt()
  end
- if B.MovementMode=="FLY" then
+ if air then
   if os.clock()<(B.FlightRecoveryUntil or 0) then return end
   -- A token can disappear while the avatar is inside an obstruction. Do not
   -- require a valid floor ray at the departure point in that situation.
@@ -952,14 +1015,15 @@ local function selectCoin(root,holder,s,exclude)
     if d<C.MaxDistance then table.insert(candidates,{coin=coin,d=d}) end
    end
   end
-  table.sort(candidates,function(a,b) return a.d<b.d end)
+  B.RankTargets(candidates,root)
   for _,entry in ipairs(candidates) do
    if not live(s) then return end
    local coin=entry.coin
    if coinOK(coin,holder) then
     local targetFloor=flightTargetFloor(coin)
     if targetFloor then
-     local goal=Vector3.new(coin.Position.X,targetFloor+clearance,coin.Position.Z)
+     local offset=B.MovementMode=="FLOAT" and B.HeightOffset or 0
+     local goal=Vector3.new(coin.Position.X,targetFloor+math.clamp(clearance+offset,1.5,4.5),coin.Position.Z)
      -- An unverified departure may escape at the current floor or a nearby
      -- level; do not launch upward toward a remote floor from a stuck spot.
      local points=(supported or goal.Y<=root.Position.Y or goal.Y-root.Position.Y<=14) and directFlight(root,goal,box,size) or nil
@@ -981,17 +1045,17 @@ local function selectCoin(root,holder,s,exclude)
   if coin~=exclude and coinOK(coin,holder) and os.clock()>=(B.BadCoins[coin] or 0) and targetSafe(root,coin.Position) then
    local delta=coin.Position-root.Position
    local d=delta.Magnitude
-   if d<C.MaxDistance then table.insert(list,{coin=coin,d=d}) end
+   if d<C.MaxDistance and (B.MovementMode~="HYBRID" or (d<=12 and stepSafe(root,coin.Position) and lineClear(root.Position,coin.Position,holder))) then table.insert(list,{coin=coin,d=d}) end
   end
  end
- table.sort(list,function(a,b) return a.d<b.d end)
+ B.RankTargets(list,root)
  local tries=0
  for _,entry in ipairs(list) do
   if not live(s) or B.NeedsEvade(root) then return end
   local coin=entry.coin
   if not coinOK(coin,holder) then continue end
   if (root.Position-coin.Position).Magnitude<=12 and math.abs(root.Position.Y-coin.Position.Y)<=3.5 and lineClear(root.Position,coin.Position,holder) then return coin,direct(root.Position,coin.Position) end
-  if tries>=C.MaxAttempts then break end
+  if tries>=C.MaxAttempts+(B.MovementMode=="SMART" and 2 or 0) then break end
   tries+=1
   local points,why=route(root.Position,coin.Position,s,false,coin,holder,function() return not B.NeedsEvade(root) end)
   if points and coinOK(coin,holder) and live(s) then return coin,points end
@@ -1001,13 +1065,13 @@ local function selectCoin(root,holder,s,exclude)
 end
 -- A handoff only continues movement when a valid next destination is ready.
 tryHandoff=function(opt,s)
- if not opt or opt.Survival or not live(s) or B.Mode~="COLLECT" then return false end
+ if not opt or opt.Survival or not live(s) or B.Mode~="COLLECT" or B.CollectionDelay>0 or B.TargetMode=="Random" or B.TargetMode=="Planned" or B.MovementMode=="HYBRID" then return false end
  local _,root=character()
  if not root or B.NeedsEvade(root) then return false end
  local cached=B.Handoff
  if cached and cached.Coin~=opt.Coin and cached.Serial==s and cached.Holder==opt.Holder and os.clock()<=cached.Expires and coinOK(cached.Coin,opt.Holder) and targetSafe(root,cached.Coin.Position) and stepSafe(root,cached.Coin.Position) then return true end
  local nextCoin,points,flight,plan
- if B.MovementMode=="FLY" then
+ if B.IsAirMode(B.MovementMode) then
   if not B.Flight then return false end
   nextCoin,points,flight=selectCoin(root,opt.Holder,s,opt.Coin)
  else
@@ -1051,6 +1115,37 @@ end
 local function finishTarget(opt,s)
  if not tryHandoff(opt,s) then log("HANDOFF_MISS",opt and opt.Planning and "Next path still computing" or "No validated next route");halt() end
 end
+-- Shared movement profiles use the existing guarded Heartbeat navigation loop.
+function B.NewMotionProfile(method,start,goal)
+ local delta=goal-start
+ local flatDelta=flat(delta)
+ local side=flatDelta.Magnitude>.1 and Vector3.new(-flatDelta.Z,0,flatDelta.X).Unit or Vector3.zero
+ return {Method=method,Start=start,Goal=goal,Length=delta.Magnitude,Progress=0,Speed=0,Control=(start+goal)*.5+side*math.min(3,flatDelta.Magnitude*.12)}
+end
+function B.MotionStep(profile,origin,goal,dt,speed)
+ dt=math.clamp(dt,0,.1)
+ local delta=goal-origin
+ if delta.Magnitude<.001 then return goal end
+ local method=profile.Method
+ if method=="INSTANT" then return goal end
+ if method=="GLIDE" then
+  profile.Speed=math.min(speed,math.max(speed*.35,profile.Speed)+speed*dt*3)
+  return origin+delta.Unit*math.min(delta.Magnitude,profile.Speed*dt,3.5)
+ elseif method=="TWEEN" or method=="CURVE" then
+  local length=math.max(profile.Length,.001)
+  profile.Progress=math.min(1,profile.Progress+math.min(speed*dt,3.5)/length)
+  local t=profile.Progress
+  local desired
+  if method=="CURVE" then
+   local u=1-t
+   desired=profile.Start*(u*u)+profile.Control*(2*u*t)+profile.Goal*(t*t)
+  else desired=profile.Start:Lerp(profile.Goal,t) end
+  local step=desired-origin
+  if step.Magnitude>3.5 then desired=origin+step.Unit*3.5 end
+  return desired
+ end
+ return origin+delta.Unit*math.min(delta.Magnitude,speed*dt,3.5)
+end
 local function flyFollow(points,target,s,opt)
  local h,r,ch=character()
  if not h then return "NO_CHARACTER" end
@@ -1085,15 +1180,24 @@ local function flyFollow(points,target,s,opt)
  local index=2
  local bestDistance=math.huge;local lastProgress=started
  local finalGoal=points[#points].Position
+ local method=B.MovementMode=="HYBRID" and "FLY" or B.MovementMode
+ local profile=B.NewMotionProfile(method,r.Position,points[2].Position)
+ if method=="GLIDE" then profile.Speed=flight.GlideSpeed or C.FlySpeed*.35 end
+ local okBounds,routeBox,routeSize=pcall(function() return B.Map:GetBoundingBox() end)
+ if not okBounds then halt();return "NO_ROUTE" end
+ local function withinBounds(point)
+  local p=routeBox:PointToObjectSpace(point)
+  return math.abs(p.X)<=routeSize.X/2+.5 and math.abs(p.Y)<=routeSize.Y/2+.5 and math.abs(p.Z)<=routeSize.Z/2+.5
+ end
  local lowY=math.min(expectedY,finalGoal.Y)-C.FlyRouteMargin
  local highY=math.max(expectedY,finalGoal.Y)+C.FlyRouteMargin
  local descending=finalGoal.Y<expectedY-.5
  local commanded=r.Position
  local lastRetargetScan=0
  draw(points,false)
- while live(s) and B.MovementMode=="FLY" and B.Mode=="COLLECT" do
+ while live(s) and B.IsAirMode(B.MovementMode) and B.Mode=="COLLECT" do
   local dt=RS.Heartbeat:Wait()
-  if not live(s) or B.MovementMode~="FLY" or B.Mode~="COLLECT" then break end
+  if not live(s) or not B.IsAirMode(B.MovementMode) or B.Mode~="COLLECT" then break end
   local nh,nr,nc=character()
   if not nh or nc~=ch or nr~=r then halt();return "CHARACTER_CHANGED" end
   if B.NeedsEvade(r) then halt();log("EVADE_INTERRUPT","Threat approached during flight");return "DANGER" end
@@ -1131,6 +1235,7 @@ local function flyFollow(points,target,s,opt)
   if distance<=C.FlyArrivalRadius then
    if index<#points then
     index+=1;arrivedAt=nil;bestDistance=math.huge;lastProgress=now
+    profile=B.NewMotionProfile(method,r.Position,points[index].Position)
    else
     arrivedAt=arrivedAt or now
     -- Hold the validated endpoint so gravity cannot reset the arrival timer
@@ -1151,9 +1256,10 @@ local function flyFollow(points,target,s,opt)
     halt();return "FLIGHT_STUCK"
    end
    local origin=descending and commanded or r.Position
-   local remaining=goal-origin
-   local step=math.min(remaining.Magnitude,C.FlySpeed*math.clamp(dt,0,.1),3.5)
-   local nextPosition=remaining.Magnitude>.001 and origin+remaining.Unit*step or goal
+   local nextPosition=B.MotionStep(profile,origin,goal,dt,C.FlySpeed)
+   if method=="GLIDE" then flight.GlideSpeed=profile.Speed end
+   -- Validate the actual curved or direct segment, not only the endpoint.
+   if method~="FLY" and (not withinBounds(nextPosition) or not stepSafe(r,nextPosition)) then halt();return "NO_ROUTE" end
    if nextPosition.Y<lowY or nextPosition.Y>highY then
     pauseFlight(("Route exceeded altitude bounds: %.2f"):format(nextPosition.Y));return "HEIGHT_LIMIT"
    end
@@ -1165,7 +1271,7 @@ local function flyFollow(points,target,s,opt)
 end
 local function follow(points,target,s,opt)
  opt=opt or {}
- if B.MovementMode=="FLY" and opt.Flight and not opt.Survival then return flyFollow(points,target,s,opt) end
+ if B.IsAirMode(B.MovementMode) and opt.Flight and not opt.Survival then return flyFollow(points,target,s,opt) end
  local h,r,ch=character();if not h then return "NO_CHARACTER" end
  local index=2;local started=os.clock();local lastProgress=os.clock();local progressIndex=-1;local bestDistance=math.huge;local recovering=nil;local jumped={};local smoothed=B.Desired;local lastJump=B.LastFarmJump or 0;local lastRetargetScan=0;local recoveryJumps=0;local sampleAt=os.clock();local samplePosition=r.Position;local forwardMoving=true;local stillSince=nil;local lookaheadAt=0;local primeAt=0
  local function tryJump(reason)
@@ -1312,8 +1418,10 @@ local function follow(points,target,s,opt)
   elseif distance<bestDistance-C.MoveThreshold then
    bestDistance=distance;lastProgress=os.clock();recovering=nil;recoveryJumps=0
   end
-  if os.clock()-lastProgress>C.StuckSeconds then
+  if os.clock()-lastProgress>(B.MovementMode=="SMART" and math.min(C.StuckSeconds,1.8) or C.StuckSeconds) then
+   if not B.RecoverStuck and not opt.Survival then halt();return "STUCK" end
    if not recovering then
+    if B.MovementMode=="SMART" and not opt.Survival then B.Stats.Stuck+=1;halt();return "STUCK" end
     recovering=os.clock();recoveryJumps=0;B.Stats.Stuck+=1
     log("RECOVERY",("waypoint=%d distance=%.2f height=%.2f"):format(index,distance,aim.Y-r.Position.Y))
    end
@@ -1341,7 +1449,7 @@ end
 -- unsupported gaps, roofs, or obstructed walking corridors during an escape.
 function B.EscapeFlightStep(map,holder,goal,dt)
  local h,root,ch=character()
- if B.MovementMode~="FLY" or not h or not map or not insideMap(map,root) or h.SeatPart or root.Anchored then return false end
+ if not B.IsAirMode(B.MovementMode) or not h or not map or not insideMap(map,root) or h.SeatPart or root.Anchored then return false end
  local origin=root.Position
  local delta=flat(goal-origin)
  if math.abs(goal.Y-origin.Y)>C.FlyAltitudeTolerance or delta.Magnitude<.05 then return false end
@@ -1420,9 +1528,9 @@ function B.RunEscape(root,s)
  if target and live(s) then
   log("EVADE","Moving away before collecting")
   local ok,result=pcall(function()
-   if B.MovementMode=="FLY" and #escapePoints==2 then
+   if B.IsAirMode(B.MovementMode) and #escapePoints==2 then
     local started=os.clock()
-    while live(s) and B.Mode=="COLLECT" and B.MovementMode=="FLY" and os.clock()-started<3 do
+    while live(s) and B.Mode=="COLLECT" and B.IsAirMode(B.MovementMode) and os.clock()-started<3 do
      local dt=RS.Heartbeat:Wait()
      if not live(s) or B.Mode~="COLLECT" then halt();return "CANCELLED" end
      local _,r=character()
@@ -1644,7 +1752,7 @@ do
   if not state.Goal then B.StartupMoving=false;status("No clear startup walking route");return false end
   local delta=flat(state.Goal-origin)
   if delta.Magnitude<.05 then B.StartupMoving=false;return false end
-  if B.StartupThreat and B.MovementMode=="FLY" then
+  if B.StartupThreat and B.IsAirMode(B.MovementMode) then
    local dt=state.LastFlightAt and now-state.LastFlightAt or .08;state.LastFlightAt=now
    if B.EscapeFlightStep(state.Map,state.Holder,state.Goal,dt) then
     B.StartupMoving=true;B.Status="Avoiding murderer (flight)";status(B.Status);return true
@@ -1762,9 +1870,10 @@ end)
     elseif B.Mode=="COLLECT" then
      local coin,points,flightRoute=selectCoin(root,B.Coins,s)
      if coin and live(s) and coinOK(coin,B.Coins) and not B.NeedsEvade(root) then
-      B.Stats.Routes+=1;B.Status=flightRoute and "Flying to snow tokens (noclip)" or "Collecting snow tokens";log("TARGET_SELECTED",("distance=%.1f movement=%s rootY=%.1f coinY=%.1f"):format(dist(root.Position,coin.Position),flightRoute and "FLY" or "WALK",root.Position.Y,coin.Position.Y))
+      if not flightRoute and B.Flight then halt() end
+      B.Stats.Routes+=1;B.Stats.MethodRoutes=B.Stats.MethodRoutes or {};B.Stats.MethodRoutes[B.MovementMode]=(B.Stats.MethodRoutes[B.MovementMode] or 0)+1;B.Status=flightRoute and (B.MethodLabel(B.MovementMode).." — collecting") or "Collecting snow tokens";log("TARGET_SELECTED",("distance=%.1f movement=%s rootY=%.1f coinY=%.1f"):format(dist(root.Position,coin.Position),flightRoute and "FLY" or "WALK",root.Position.Y,coin.Position.Y))
       local ok,result,nextCoin=followWatched(points,coin,B.Coins,s,flightRoute)
-      if ok and result=="STUCK" and not flightRoute and live(s) and coinOK(coin,B.Coins) then
+      if ok and result=="STUCK" and B.RecoverStuck and not flightRoute and live(s) and coinOK(coin,B.Coins) then
        local _,retryRoot=character()
        if retryRoot and not B.NeedsEvade(retryRoot) then
         B.Stats.Repath+=1;B.Status="Recalculating route";log("REPATH","Stuck; retrying current token")
@@ -1778,11 +1887,19 @@ end)
        log("NAV_END",result)
        if result=="RETARGET" then
         if live(s) and coinOK(nextCoin,B.Coins) then B.PriorityCoin=nextCoin end
-       elseif result=="REACHED" or result=="TARGET_REMOVED_NEAR" then B.Stats.Reached+=1
+       elseif result=="REACHED" or result=="TARGET_REMOVED_NEAR" then
+         B.Stats.Reached+=1
+         if B.CollectionDelay>0 then
+          halt();local deadline=os.clock()+B.CollectionDelay
+          while live(s) and B.Mode=="COLLECT" and os.clock()<deadline do
+           local _,delayRoot=character();if not delayRoot or B.NeedsEvade(delayRoot) then break end
+           task.wait(math.min(.1,math.max(0,deadline-os.clock())))
+          end
+         end
        elseif result=="DANGER" then if coinOK(coin,B.Coins) then B.BadCoins[coin]=os.clock()+3 end
        elseif result=="NOT_COLLECTED" then
         B.Stats.PickupMisses=(B.Stats.PickupMisses or 0)+1;deferCoin(coin,result,4)
-       elseif result=="HEIGHT_LIMIT" or result=="ALTITUDE_CHANGED" or result=="FLIGHT_STUCK" then deferCoin(coin,result,4)
+       elseif result=="HEIGHT_LIMIT" or result=="ALTITUDE_CHANGED" or result=="FLIGHT_STUCK" or result=="NO_ROUTE" then deferCoin(coin,result,4)
        elseif result=="STUCK" or result=="TIMEOUT" then deferCoin(coin,result,8) end
       else
        halt();B.WorkerErrors=(B.WorkerErrors or 0)+1
@@ -1796,9 +1913,9 @@ end)
        B.RunEscape(root,s)
       else
        if B.Enabled then
-        if B.MovementMode=="FLY" and os.clock()<(B.FlightRecoveryUntil or 0) then B.Status="Flight recovering: height changed"
+        if B.IsAirMode(B.MovementMode) and os.clock()<(B.FlightRecoveryUntil or 0) then B.Status="Flight recovering: height changed"
         elseif os.clock()<(B.ProtectionBlockedUntil or 0) then B.Status="Leaving coins near whitelisted players"
-        else B.Status=B.MovementMode=="FLY" and (B.FlightNoRouteReason or "No safe flight route") or "Searching for snow tokens" end
+        else B.Status=B.IsAirMode(B.MovementMode) and (B.FlightNoRouteReason or "No safe flight route") or "Searching for snow tokens" end
        end
        task.wait(.18)
       end
@@ -2292,7 +2409,7 @@ end))
 -- One-shot camera alignment uses normal Tool activation only.
 -- No persistent camera lock, remote interception or through-wall firing.
 do
- local shotBind="DriftVisibleShotV2610"
+ local shotBind="DriftVisibleShotV270"
  local function status(message)
   B.AimStatus=message
   log("VISIBLE_SHOT",message)
@@ -2400,7 +2517,7 @@ local function buildGUI()
    AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
   round(b,8);return b
  end
- local gui=new("ScreenGui",nil,{Name="DriftV2610",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ local gui=new("ScreenGui",nil,{Name="DriftV270",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
  -- Prefer the executor's overlay layer; ordinary PlayerGui remains a fallback.
  local parent
  if type(gethui)=="function" then
@@ -2426,7 +2543,7 @@ local function buildGUI()
  emblem.TextXAlignment=Enum.TextXAlignment.Center
  local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
  logo.TextXAlignment=Enum.TextXAlignment.Center
- label(sidebar,"v2.6.10",20,405,125,22,12,theme.muted)
+ label(sidebar,"v2.7.0",20,405,125,22,12,theme.muted)
  local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
  local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
  title.Active=true;logo.Active=true;emblem.Active=true
@@ -2481,18 +2598,84 @@ local function buildGUI()
  local function changeMovement(value)
   if B.MovementMode==value then return end
   if B.StopYeet then B.StopYeet("Yeet stopped for movement change",true) end
-  B.Serial+=1;halt();clearVisual();B.FlightExpectedY=nil;B.FlightRecoveryUntil=nil;B.LastFlightClearance=nil;B.FlightNoRouteReason=nil;B.PriorityCoin=nil;B.BadCoins={};B.LastSwitch=0
+  B.Serial+=1;halt();clearVisual();if B.ClearStartupSafety then B.ClearStartupSafety() end;B.FlightExpectedY=nil;B.FlightRecoveryUntil=nil;B.LastFlightClearance=nil;B.FlightNoRouteReason=nil;B.PriorityCoin=nil;B.BadCoins={};B.LastSwitch=0
   B.MovementMode=value;B.Status=B.Enabled and "Switching movement mode" or "Ready"
   saveSettings();log("MOVEMENT_MODE",value)
  end
- local farm=new("ScrollingFrame",pages.Farm,{Size=UDim2.fromScale(1,1),CanvasSize=UDim2.fromOffset(0,600),ScrollBarThickness=4,BackgroundTransparency=1,BorderSizePixel=0,ScrollingDirection=Enum.ScrollingDirection.Y})
- local modeBg=new("Frame",farm,{Size=UDim2.fromOffset(484,40),BackgroundColor3=theme.surface,BorderSizePixel=0})
- round(modeBg,8);stroke(modeBg)
- local legit=button(modeBg,"Legit",3,3,239,34,theme.surface)
- local flight=button(modeBg,"Flight",242,3,239,34,theme.surface)
- connect(legit.MouseButton1Click,function() changeMovement("WALK") end)
- connect(flight.MouseButton1Click,function() changeMovement("FLY") end)
- switch(farm,52,"Auto Collect",function() return B.Enabled end,function(value)
+ local farmScroll=new("ScrollingFrame",pages.Farm,{Size=UDim2.fromScale(1,1),CanvasSize=UDim2.fromOffset(0,600),ScrollBarThickness=4,BackgroundTransparency=1,BorderSizePixel=0,ScrollingDirection=Enum.ScrollingDirection.Y})
+ local farm=new("Frame",farmScroll,{Size=UDim2.fromOffset(484,650),BackgroundTransparency=1,BorderSizePixel=0})
+ do
+  local controls=new("Frame",farmScroll,{Position=UDim2.fromOffset(0,54),Size=UDim2.fromOffset(474,300),BackgroundTransparency=1})
+  local expanded=nil
+  local rows={}
+  local function changeTarget(value)
+   if B.TargetMode==value then return end
+   B.Serial+=1;halt();clearVisual();B.TargetMode=value;B.PriorityCoin=nil;B.LastSwitch=0
+   saveSettings();log("TARGET_MODE",value)
+  end
+  local function dropdown(key,options,display,apply)
+   local head=button(controls,"",0,0,474,38,theme.surface);stroke(head)
+   local optionsUI={}
+   connect(head.MouseButton1Click,function() if expanded==key then expanded=nil else expanded=key end;B.RefreshFarmControls() end)
+   for _,entry in ipairs(options) do
+    local id,name=entry[1],entry[2]
+    local item=button(controls,name,0,0,474,32,theme.surface);item.Visible=false
+    table.insert(optionsUI,{Row=item,Id=id})
+    connect(item.MouseButton1Click,function() expanded=nil;apply(id);B.RefreshFarmControls() end)
+   end
+   table.insert(rows,{Head=head,Options=optionsUI,Key=key,Display=display})
+  end
+  dropdown("Method",B.Methods,function() return "Method: "..B.MethodLabel(B.MovementMode),B.MovementMode end,changeMovement)
+  dropdown("Targets",B.TargetMethods,function() return "Targets: "..B.TargetLabel(B.TargetMode),B.TargetMode end,changeTarget)
+  local function numeric(name,visible,get,set,delta,lo,hi)
+   local row=new("Frame",controls,{Size=UDim2.fromOffset(474,38),BackgroundColor3=theme.surface,BorderSizePixel=0});round(row,8);stroke(row)
+   label(row,name,12,0,270,38,13)
+   local val=label(row,"",276,0,78,38,13,theme.accent);val.TextXAlignment=Enum.TextXAlignment.Center
+   local minus=button(row,"−",361,4,48,30,theme.off);local plus=button(row,"+",418,4,48,30,theme.off)
+   local function edit(direction)
+    set(math.clamp(get()+delta*direction,lo,hi));saveSettings();B.RefreshFarmControls()
+   end
+   connect(minus.MouseButton1Click,function() edit(-1) end);connect(plus.MouseButton1Click,function() edit(1) end)
+   table.insert(rows,{Row=row,Visible=visible,Refresh=function() val.Text=("%.2f"):format(get()):gsub("%.?0+$","") end})
+  end
+  local function always() return true end
+  numeric("Farm walk speed",function() return not B.IsAirMode(B.MovementMode) or B.MovementMode=="HYBRID" end,function() return B.FarmWalkSpeed or (B.WalkOverride and B.WalkSpeed or 16) end,function(v) B.FarmWalkSpeed=v end,2,8,80)
+  numeric("Flight speed",function() return B.IsAirMode(B.MovementMode) and B.MovementMode~="INSTANT" end,function() return C.FlySpeed end,function(v) C.FlySpeed=v end,2,12,60)
+  numeric("Collection delay (s)",always,function() return B.CollectionDelay end,function(v) B.CollectionDelay=math.floor(v*10+.5)/10 end,.1,0,3)
+  numeric("Target search radius",always,function() return C.MaxDistance end,function(v) C.MaxDistance=v end,10,20,300)
+  numeric("Height offset",function() return B.MovementMode=="FLOAT" end,function() return B.HeightOffset end,function(v) B.HeightOffset=v end,.25,-.75,1.5)
+  numeric("Target timeout (s)",always,function() return B.CustomTimeout or (B.IsAirMode(B.MovementMode) and C.FlyTimeout or C.TargetTimeout) end,function(v) B.CustomTimeout=v;C.TargetTimeout=v;C.FlyTimeout=v end,5,5,60)
+  local recovery=setting(controls,0,"Stuck Recovery","RecoverStuck")
+  table.insert(rows,{Row=recovery,Visible=function() return B.MovementMode~="INSTANT" end})
+  function B.RefreshFarmControls()
+   local y=0
+   for _,entry in ipairs(rows) do
+    if entry.Head then
+     local title,current=entry.Display()
+     entry.Head.Text=title..(expanded==entry.Key and "  ▴" or "  ▾")
+     entry.Head.Position=UDim2.fromOffset(0,y);y+=44
+     for _,option in ipairs(entry.Options) do
+      option.Row.Visible=expanded==entry.Key
+      if option.Row.Visible then
+       option.Row.Position=UDim2.fromOffset(0,y);y+=36
+       option.Row.BackgroundColor3=option.Id==current and theme.accentDark or theme.surface
+      end
+     end
+    else
+     entry.Row.Visible=entry.Visible()
+     if entry.Row.Visible then
+      entry.Row.Position=UDim2.fromOffset(0,y);y+=entry.Row.Size.Y.Offset+6
+      if entry.Refresh then entry.Refresh() end
+     end
+    end
+   end
+   controls.Size=UDim2.fromOffset(474,y)
+   farm.Position=UDim2.fromOffset(0,y+54)
+   farmScroll.CanvasSize=UDim2.fromOffset(0,y+54+farm.Size.Y.Offset+8)
+  end
+  B.RefreshFarmControls()
+ end
+ switch(farmScroll,0,"Auto Collect",function() return B.Enabled end,function(value)
   if value and B.StopYeet then B.StopYeet("Yeet stopped for farm",true) end
   B.Enabled=value;B.FlightExpectedY=nil;B.FlightRecoveryUntil=nil
   if B.Enabled then
@@ -2504,14 +2687,14 @@ local function buildGUI()
   end
   log("TOGGLE",value and "ON" or "OFF")
  end,true)
- setting(farm,104,"Avoid Murderer","AvoidMurderer")
- setting(farm,154,"Equip Weapon When Full","EquipFull")
- setting(farm,204,"Show Route","ShowPath",function(value) if not value then clearVisual() end end)
- setting(farm,254,"Auto Grab Gun (Pull)","AutoGrabGun")
+ setting(farm,0,"Avoid Murderer","AvoidMurderer")
+ setting(farm,50,"Equip Weapon When Full","EquipFull")
+ setting(farm,100,"Show Route","ShowPath",function(value) if not value then clearVisual() end end)
+ setting(farm,150,"Auto Grab Gun (Pull)","AutoGrabGun")
  -- Farm whitelist and reset settings, kept independent of the Target tab.
  do
-  setting(farm,304,"Avoid Whitelisted Players","AvoidWhitelist",B.InvalidateProtection)
-  local radiusRow=new("Frame",farm,{Position=UDim2.fromOffset(0,354),Size=UDim2.fromOffset(474,40),BackgroundColor3=theme.surface,BorderSizePixel=0})
+  setting(farm,200,"Avoid Whitelisted Players","AvoidWhitelist",B.InvalidateProtection)
+  local radiusRow=new("Frame",farm,{Position=UDim2.fromOffset(0,250),Size=UDim2.fromOffset(474,40),BackgroundColor3=theme.surface,BorderSizePixel=0})
   round(radiusRow,8);stroke(radiusRow)
   label(radiusRow,"Player clearance",13,0,270,40,14)
   local radiusValue=label(radiusRow,tostring(B.AvoidRadius),296,0,64,40,14,theme.accent)
@@ -2523,13 +2706,13 @@ local function buildGUI()
   end
   connect(minus.MouseButton1Click,function() changeRadius(-2) end)
   connect(plus.MouseButton1Click,function() changeRadius(2) end)
-  setting(farm,404,"Reset Full Bag (Non-Murderer)","AutoResetFull")
-  setting(farm,454,"Reset Before Round Ends (5s)","AutoResetEnd",B.ResetCountdown)
-  local timerText=label(farm,"Timer not detected",4,502,470,23,12,theme.muted)
+  setting(farm,300,"Reset Full Bag (Non-Murderer)","AutoResetFull")
+  setting(farm,350,"Reset Before Round Ends (5s)","AutoResetEnd",B.ResetCountdown)
+  local timerText=label(farm,"Timer not detected",4,398,470,23,12,theme.muted)
   B.RefreshResetLabel=function() timerText.Text=B.AutoResetEnd and B.ResetTimerStatus or "Round-end reset off" end
-  setting(farm,530,"Round Start Safety","StartupSafety",function(value) if not value and B.StartupMoving then B.ClearStartupSafety();halt() end end)
-  local whitelistTitle=label(farm,"Whitelist — select players to avoid",4,580,470,24,14,theme.white)
-  local list=new("Frame",farm,{Position=UDim2.fromOffset(0,610),Size=UDim2.fromOffset(474,40),BackgroundTransparency=1})
+  setting(farm,426,"Round Start Safety","StartupSafety",function(value) if not value and B.StartupMoving then B.ClearStartupSafety();halt() end end)
+  local whitelistTitle=label(farm,"Whitelist — select players to avoid",4,476,470,24,14,theme.white)
+  local list=new("Frame",farm,{Position=UDim2.fromOffset(0,506),Size=UDim2.fromOffset(474,40),BackgroundTransparency=1})
   local function render()
    list:ClearAllChildren()
    local items,seen={},{}
@@ -2557,7 +2740,8 @@ local function buildGUI()
    end
    if #items==0 then label(list,"No players available",4,0,460,30,12,theme.muted) end
    list.Size=UDim2.fromOffset(474,math.max(40,#items*39))
-   farm.CanvasSize=UDim2.fromOffset(0,618+list.Size.Y.Offset)
+   farm.Size=UDim2.fromOffset(484,514+list.Size.Y.Offset)
+   if B.RefreshFarmControls then B.RefreshFarmControls() end
   end
   connect(Players.PlayerAdded,function() task.defer(render) end)
   connect(Players.PlayerRemoving,function() task.defer(function() if B.Alive then render() end end) end)
@@ -3089,7 +3273,7 @@ local function buildGUI()
   end
   local header=hudText(hud,"Header","≈ DRIFT",.055,.025,.59,.13,Enum.TextXAlignment.Left,theme.accent,20)
   header.Font=Enum.Font.GothamBold;header.Active=true
-  hudText(hud,"Version","v2.6.10",.65,.025,.29,.13,Enum.TextXAlignment.Right,theme.muted,12)
+  hudText(hud,"Version","v2.7.0",.65,.025,.29,.13,Enum.TextXAlignment.Right,theme.muted,12)
   new("Frame",hud,{Position=UDim2.fromScale(.05,.17),Size=UDim2.new(.90,0,0,1),BackgroundColor3=theme.line,BorderSizePixel=0,ZIndex=31})
   local values={}
   for i,name in ipairs({"Noclip","Auto Farm","Aim Assist","Anti-Fling","Players"}) do
@@ -3158,7 +3342,7 @@ local function buildGUI()
    if not lastScreen or lastScreen.X~=w or lastScreen.Y~=h then geometry() end
    local noclip=B.ManualNoclip or B.Flight~=nil
    setValue("Noclip",B.Flight and "AUTO" or ((noclip and "ON" or "OFF").." ["..B.NoclipKey.."]"),noclip and theme.accent or theme.muted)
-   local farm=B.Enabled and (B.Full and "Bag full" or (B.Evading and (B.Flight and B.Flight.Escape and "Avoiding (fly)" or "Avoiding") or B.StartupThreat and (B.StartupMoving and (B.Flight and B.Flight.Escape and "Avoiding (fly)" or "Avoiding") or "Danger nearby") or B.StartupMoving and "Startup safety" or not B.Round and (B.StartupStatus=="Awaiting verified map" and "Checking map" or B.StartupStatus=="No verified floor for startup movement" and "No safe floor" or B.StartupStatus=="No clear startup walking route" and "No safe route" or "Waiting") or (B.MovementMode=="FLY" and "Flying" or "Walking"))) or "Paused"
+   local farm=B.Enabled and (B.Full and "Bag full" or (B.Evading and (B.Flight and B.Flight.Escape and "Avoiding (fly)" or "Avoiding") or B.StartupThreat and (B.StartupMoving and (B.Flight and B.Flight.Escape and "Avoiding (fly)" or "Avoiding") or "Danger nearby") or B.StartupMoving and "Startup safety" or not B.Round and (B.StartupStatus=="Awaiting verified map" and "Checking map" or B.StartupStatus=="No verified floor for startup movement" and "No safe floor" or B.StartupStatus=="No clear startup walking route" and "No safe route" or "Waiting") or (B.MovementMode=="FLY" and "Flying" or B.MovementMode=="WALK" and "Walking" or B.MethodLabel(B.MovementMode)))) or "Paused"
    setValue("Auto Farm",farm,B.Enabled and (B.Full and theme.amber or theme.accent) or theme.muted)
    setValue("Aim Assist",B.AimEnabled and ("ON ["..B.AimKey.."]") or "OFF",B.AimEnabled and theme.accent or theme.muted)
    local recent=B.AntiFling and os.clock()-B.LastFlingLog<2.5
@@ -3266,9 +3450,8 @@ local function buildGUI()
   if not B.CaptureAim then aimKeyButton.Text="Shot Key: "..B.AimKey end
   aimStatus.Text=B.AimStatus
   if B.RefreshResetLabel then B.RefreshResetLabel() end
-  local walk=B.MovementMode=="WALK"
-  legit.BackgroundColor3=walk and theme.accent or theme.surface;legit.TextColor3=walk and theme.bg or theme.muted
-  flight.BackgroundColor3=not walk and theme.accent or theme.surface;flight.TextColor3=not walk and theme.bg or theme.muted
+  speedRow.Visible=B.IsAirMode(B.MovementMode) and B.MovementMode~="INSTANT"
+  if B.RefreshFarmControls and activeTab=="Farm" and os.clock()>=(B.NextFarmControlsRefresh or 0) then B.NextFarmControlsRefresh=os.clock()+.5;B.RefreshFarmControls() end
   statePill.Text=not B.Enabled and "Paused" or (B.Full and "Bag Full" or "Active")
   statePill.BackgroundColor3=B.Enabled and theme.accentDark or theme.surface
   statePill.TextColor3=B.Enabled and theme.accent or theme.muted
@@ -3300,7 +3483,7 @@ function B:Destroy()
  self.Serial+=1;self.ScanSerial+=1;setManualNoclip(false);halt();restoreCharacterCollisions();restorePlayerOverrides()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V2.6.10 stopped");save();saveSettings()
+ log("SHUTDOWN","V2.7.0 stopped");save();saveSettings()
  clearRoleESP();clearGunESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.HudGui then self.HudGui:Destroy() end
@@ -3308,6 +3491,6 @@ function B:Destroy()
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V2.6.10 ready; starts OFF; steering priority Character+1")
-print("[Drift V2.6.10] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V2.6.10] Log:",fname)
+log("BOT_START","V2.7.0 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.7.0] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.7.0] Log:",fname)
