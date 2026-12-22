@@ -1,4 +1,4 @@
--- Drift V2.6.2 | Christmas SnowToken detector | Target search and Fisher Yeet integration
+-- Drift V2.6.3 | Christmas SnowToken detector | Target search and Fisher Yeet integration
 -- Full standalone replacement. Starts OFF.
 -- Only run in the official MM2 main place, including its private servers.
 if game.PlaceId~=142823291 then
@@ -22,7 +22,7 @@ local PG=P:WaitForChild("PlayerGui")
 local C={FlingHorizontalLimit=52,FlingUpwardLimit=78,FlingAngularLimit=18,FlySpeed=36,FlyTimeout=15,FlyStallSeconds=1.35,FlyProgress=.55,FlyArrivalRadius=.65,FlyArrivalWait=.65,FlyAltitudeTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=24,RetargetInterval=.10,RetargetCooldown=.35,WaypointRadius=1.2,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.95,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.25,PathComputeTimeout=3,PickupWait=.65,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
 local B={Alive=true,Enabled=false,AutoVote=false,MultiVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",PreviewKey="X",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,AimEnabled=false,AimKey="Q",AimStatus="Ready",CrosshairEnabled=false,CrosshairMode="Center",CrosshairColor="White",CrosshairSize=8,CrosshairGap=4,FovOverride=false,CombatFov=70,ToggleKey="RightShift",FloatX=.95,FloatY=.5,HudEnabled=true,HudX=.78,HudY=.06,HudW=248,HudH=205,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V262_"..os.time()..".txt"
+local fname="Drift/Movement_V263_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 -- Per-account preferences. Collection always starts disabled.
 local HttpService=game:GetService("HttpService")
@@ -102,7 +102,7 @@ local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.6.2]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.6.3]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -298,8 +298,27 @@ local function setManualNoclip(value)
  if value then applyCharacterNoclip(P.Character) elseif not B.Flight then restoreCharacterCollisions() end
  log("MANUAL_NOCLIP",value and "ON" or "OFF")
 end
+local mapFloor
 local function restoreFlight()
  local flight=B.Flight;B.Flight=nil;B.FlightExpectedY=nil
+ -- If flight stopped over a gap, do not release the character into the void.
+ if flight and not B.ManualNoclip and B.Round and B.Map and B.Map==flight.Map and flight.Character==P.Character and flight.Root and flight.Root.Parent and flight.Humanoid and flight.Humanoid.Health>0 and flight.SafeCF and mapFloor and roundUIActive and roundUIActive() then
+  pcall(function()
+   local current=flight.Root.Position
+   local floor=mapFloor(current)
+   local clearance=floor and current.Y-floor
+   if not clearance or clearance<1.4 or clearance>5.5 then
+    local safe=flight.SafeCF.Position
+    local safeFloor=mapFloor(safe)
+    if safeFloor and safe.Y-safeFloor>=1.4 and safe.Y-safeFloor<=5.5 then
+     flight.Root.CFrame=flight.SafeCF
+     flight.Root.AssemblyLinearVelocity=Vector3.zero
+     flight.Root.AssemblyAngularVelocity=Vector3.zero
+     log("FLIGHT_SAFE_LANDING","Released flight on last supported position")
+    end
+   end
+  end)
+ end
  if not B.ManualNoclip then restoreCharacterCollisions() end
  if flight and flight.Root and flight.Root.Parent then pcall(function() flight.Root.AssemblyLinearVelocity=Vector3.zero end) end
  if flight and flight.Humanoid and flight.Humanoid.Parent and flight.Humanoid.Health>0 then
@@ -341,7 +360,7 @@ local function halt()
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV262"
+local bindName="DriftSteerV263"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  if B.Handoff and (os.clock()>B.Handoff.Expires or B.Serial~=B.Handoff.Serial or not B.Enabled) then halt() end
@@ -360,7 +379,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV262Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV263Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath or B.LowPerformance then return end
@@ -740,7 +759,7 @@ local function pauseFlight(reason)
  B.FlightRecoveryUntil=os.clock()+1.25
  B.Status="Flight recovering: height changed"
 end
-local function mapFloor(position)
+mapFloor=function(position)
  if not B.Map then return nil end
  local params=RaycastParams.new()
  params.FilterType=Enum.RaycastFilterType.Include
@@ -969,7 +988,7 @@ local function flyFollow(points,target,s,opt)
  local flight=B.Flight
  if not flight or flight.Character~=ch or flight.Root~=r then
   halt()
-  flight={Character=ch,Root=r,Humanoid=h}
+  flight={Character=ch,Root=r,Humanoid=h,Map=B.Map}
   B.Flight=flight
   applyFlightCollisions(flight)
   h:ChangeState(Enum.HumanoidStateType.Physics)
@@ -978,6 +997,20 @@ local function flyFollow(points,target,s,opt)
   log("AUTO_NOCLIP","ON")
  end
  local expectedY=r.Position.Y
+ local nextLandingCheck=0
+ local function rememberLanding()
+  local now=os.clock()
+  if now<nextLandingCheck then return end
+  nextLandingCheck=now+.12
+  local floor=mapFloor(r.Position)
+  local clearance=floor and r.Position.Y-floor
+  if clearance and clearance>=1.8 and clearance<=4.5 then
+   local params=OverlapParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.FilterDescendantsInstances={B.Map};params.RespectCanCollide=true
+   local ok,parts=pcall(function() return WS:GetPartBoundsInBox(CFrame.new(r.Position),Vector3.new(1.3,2.4,1.3),params) end)
+   if ok and #parts==0 then flight.SafeCF=r.CFrame end
+  end
+ end
+ rememberLanding()
  local started=os.clock()
  local arrivedAt=nil
  local index=2
@@ -1015,6 +1048,7 @@ local function flyFollow(points,target,s,opt)
    return "ALTITUDE_CHANGED"
   end
   if os.clock()-started>C.FlyTimeout then halt();return "TIMEOUT" end
+  rememberLanding()
   applyFlightCollisions(flight)
   h:Move(Vector3.zero,false)
   local goal=points[index].Position
@@ -1894,7 +1928,7 @@ end))
 -- One-shot camera alignment uses normal Tool activation only.
 -- No persistent camera lock, remote interception or through-wall firing.
 do
- local shotBind="DriftVisibleShotV262"
+ local shotBind="DriftVisibleShotV263"
  local function status(message)
   B.AimStatus=message
   log("VISIBLE_SHOT",message)
@@ -2002,7 +2036,7 @@ local function buildGUI()
    AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
   round(b,8);return b
  end
- local gui=new("ScreenGui",nil,{Name="DriftV262",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ local gui=new("ScreenGui",nil,{Name="DriftV263",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
  -- Prefer the executor's overlay layer; ordinary PlayerGui remains a fallback.
  local parent
  if type(gethui)=="function" then
@@ -2028,7 +2062,7 @@ local function buildGUI()
  emblem.TextXAlignment=Enum.TextXAlignment.Center
  local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
  logo.TextXAlignment=Enum.TextXAlignment.Center
- label(sidebar,"v2.6.2",20,405,125,22,12,theme.muted)
+ label(sidebar,"v2.6.3",20,405,125,22,12,theme.muted)
  local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
  local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
  title.Active=true;logo.Active=true;emblem.Active=true
@@ -2636,7 +2670,7 @@ local function buildGUI()
   end
   local header=hudText(hud,"Header","≈ DRIFT",.055,.025,.59,.13,Enum.TextXAlignment.Left,theme.accent,20)
   header.Font=Enum.Font.GothamBold;header.Active=true
-  hudText(hud,"Version","v2.6.2",.65,.025,.29,.13,Enum.TextXAlignment.Right,theme.muted,12)
+  hudText(hud,"Version","v2.6.3",.65,.025,.29,.13,Enum.TextXAlignment.Right,theme.muted,12)
   new("Frame",hud,{Position=UDim2.fromScale(.05,.17),Size=UDim2.new(.90,0,0,1),BackgroundColor3=theme.line,BorderSizePixel=0,ZIndex=31})
   local values={}
   for i,name in ipairs({"Noclip","Auto Farm","Aim Assist","Anti-Fling","Players"}) do
@@ -2846,7 +2880,7 @@ function B:Destroy()
  self.Serial+=1;self.ScanSerial+=1;setManualNoclip(false);halt();restoreCharacterCollisions();restorePlayerOverrides()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V2.6.2 stopped");save();saveSettings()
+ log("SHUTDOWN","V2.6.3 stopped");save();saveSettings()
  clearRoleESP();clearGunESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.HudGui then self.HudGui:Destroy() end
@@ -2854,6 +2888,6 @@ function B:Destroy()
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V2.6.2 ready; starts OFF; steering priority Character+1")
-print("[Drift V2.6.2] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V2.6.2] Log:",fname)
+log("BOT_START","V2.6.3 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.6.3] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.6.3] Log:",fname)
