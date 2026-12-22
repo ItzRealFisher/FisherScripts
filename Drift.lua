@@ -1,4 +1,4 @@
--- Drift V2.6.4 | Christmas SnowToken detector | Target search and Fisher Yeet integration
+-- Drift V2.6.5 | Christmas SnowToken detector | Target search and Fisher Yeet integration
 -- Full standalone replacement. Starts OFF.
 -- Only run in the official MM2 main place, including its private servers.
 if game.PlaceId~=142823291 then
@@ -20,9 +20,9 @@ local CAS=game:GetService("ContextActionService")
 local P=Players.LocalPlayer
 local PG=P:WaitForChild("PlayerGui")
 local C={FlingHorizontalLimit=52,FlingUpwardLimit=78,FlingAngularLimit=18,FlySpeed=36,FlyTimeout=15,FlyStallSeconds=1.35,FlyProgress=.55,FlyArrivalRadius=.65,FlyArrivalWait=.65,FlyAltitudeTolerance=1.25,FlyRouteMargin=1.5,CollectRadius=1.1,RetargetRadius=24,RetargetInterval=.10,RetargetCooldown=.35,WaypointRadius=1.2,SteerRate=22,StuckSeconds=2.6,MoveThreshold=.65,RecoverySeconds=2.4,RecoveryJumpLimit=2,JumpCooldown=.95,TargetTimeout=30,SurvivalTimeout=20,PathInterval=.25,PathComputeTimeout=3,PickupWait=.65,FailedCoinTTL=20,FailedPointTTL=20,MaxAttempts=5,MaxDistance=165,ScanRadius=75,ScanSpacing=14,ScanLimit=110,DangerRadius=14,KnifeRadius=45,ThreatClearance=24,EvadeRadius=20,MapGrace=2.5}
-local B={Alive=true,Enabled=false,AutoVote=false,MultiVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,AvoidWhitelist=true,ProtectedPlayers={},AvoidRadius=18,AutoResetFull=false,AutoResetEnd=false,ResetTimerStatus="Timer not detected",EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",PreviewKey="X",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,AimEnabled=false,AimKey="Q",AimStatus="Ready",CrosshairEnabled=false,CrosshairMode="Center",CrosshairColor="White",CrosshairSize=8,CrosshairGap=4,FovOverride=false,CombatFov=70,ToggleKey="RightShift",FloatX=.95,FloatY=.5,HudEnabled=true,HudX=.78,HudY=.06,HudW=248,HudH=205,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
+local B={Alive=true,Enabled=false,AutoVote=false,MultiVote=false,PreferredMaps="",KnownMaps={},MapCatalogRevision=0,VoteBusy=false,VoteStatus="Waiting for voting",VoteOptions={},MovementMode="WALK",Flight=nil,ShowPath=true,GunESP=false,AutoGrabGun=false,RoleESP=false,ShowNames=true,ShowHighlights=true,AvoidMurderer=true,StartupSafety=true,AvoidWhitelist=true,ProtectedPlayers={},AvoidRadius=18,AutoResetFull=false,AutoResetEnd=false,ResetTimerStatus="Timer not detected",EquipFull=true,LowPerformance=false,ManualNoclip=false,NoclipKey="E",PreviewKey="X",WalkOverride=false,JumpOverride=false,WalkSpeed=16,JumpPower=50,AimEnabled=false,AimKey="Q",AimStatus="Ready",CrosshairEnabled=false,CrosshairMode="Center",CrosshairColor="White",CrosshairSize=8,CrosshairGap=4,FovOverride=false,CombatFov=70,ToggleKey="RightShift",FloatX=.95,FloatY=.5,HudEnabled=true,HudX=.78,HudY=.06,HudW=248,HudH=205,AntiAFK=true,AntiFling=true,LastFlingLog=-math.huge,AfkPulses=0,AfkLastAttempt=-math.huge,AfkError=nil,Mode="IDLE",Status="Ready",Serial=0,Map=nil,Coins=nil,Round=false,MissingAt=nil,Full=false,Count=nil,BagInfo="Unknown",BadCoins={},BadPoints={},Points={},Scanned=nil,Scanning=false,ScanSerial=0,LastPath=0,PathBusy=false,Desired=Vector3.zero,Moving=false,LastDangerCheck=0,Danger=nil,LastDangerChange=0,Logs={},Connections={},Stats={Routes=0,Rejected=0,Reached=0,Lost=0,Stuck=0,Repath=0,Survival=0,Resets=0},Gui=nil,Visuals=nil}
 G.DriftFarm=B;G.FisherCandyFarm=B
-local fname="Drift/Movement_V264_"..os.time()..".txt"
+local fname="Drift/Movement_V265_"..os.time()..".txt"
 if type(makefolder)=="function" then pcall(function() if type(isfolder)~="function" or not isfolder("Drift") then makefolder("Drift") end end) end
 -- Per-account preferences. Collection always starts disabled.
 local HttpService=game:GetService("HttpService")
@@ -35,7 +35,7 @@ local function knownMapList()
  table.sort(list,function(a,b) return a:lower()<b:lower() end)
  return list
 end
-local settingsKeys={"AutoVote","MultiVote","ShowPath","GunESP","AutoGrabGun","RoleESP","ShowNames","ShowHighlights","AvoidMurderer","EquipFull","LowPerformance","AntiAFK","AntiFling","WalkOverride","JumpOverride","CrosshairEnabled","FovOverride","AimEnabled","HudEnabled","AvoidWhitelist","AutoResetFull","AutoResetEnd"}
+local settingsKeys={"AutoVote","MultiVote","ShowPath","GunESP","AutoGrabGun","RoleESP","ShowNames","ShowHighlights","AvoidMurderer","EquipFull","LowPerformance","AntiAFK","AntiFling","WalkOverride","JumpOverride","CrosshairEnabled","FovOverride","AimEnabled","HudEnabled","AvoidWhitelist","AutoResetFull","AutoResetEnd","StartupSafety"}
 local function loadSettings()
  if type(readfile)~="function" then return end
  local ok,data=pcall(function()
@@ -109,7 +109,7 @@ local function log(tag,info)
  local s=("[%.2f] %s %s"):format(os.clock(),tag,tostring(info or ""))
  table.insert(B.Logs,s)
  if #B.Logs>6000 then table.remove(B.Logs,1) end
- if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.6.4]",s) end
+ if tag=="ERROR" or tag=="MODE_CHANGE" or tag=="BAG_FULL" or tag=="AFK_PULSE" or tag=="AFK_ERROR" then print("[Drift V2.6.5]",s) end
 end
 local function save()
  if type(writefile)=="function" then pcall(function() writefile(fname,table.concat(B.Logs,"\n")) end) end
@@ -361,13 +361,13 @@ table.insert(B.Connections,P.CharacterAdded:Connect(function()
 end))
 local function halt()
  restoreFlight()
- B.Moving=false; B.Desired=Vector3.zero;B.JumpUntil=nil;B.Handoff=nil
+ B.Moving=false; B.Desired=Vector3.zero;B.JumpUntil=nil;B.Handoff=nil;B.StartupMoving=false
  local h=character()
  if h then h:Move(Vector3.zero,false) end
 end
 -- The working test used BindToRenderStep AFTER the default character controller.
 -- All steering commands are applied here; navigation only updates B.Desired.
-local bindName="DriftSteerV264"
+local bindName="DriftSteerV265"
 RS:BindToRenderStep(bindName,Enum.RenderPriority.Character.Value+1,function()
  if not B.Alive then return end
  if B.Handoff and (os.clock()>B.Handoff.Expires or B.Serial~=B.Handoff.Serial or not B.Enabled) then halt() end
@@ -386,7 +386,7 @@ local function mode(name,why)
  if B.Mode==name then return end
  B.Serial+=1;halt();B.Mode=name;log("MODE_CHANGE",name.." "..tostring(why))
 end
-local visuals=Instance.new("Folder");visuals.Name="DriftV264Visuals";visuals.Parent=WS;B.Visuals=visuals
+local visuals=Instance.new("Folder");visuals.Name="DriftV265Visuals";visuals.Parent=WS;B.Visuals=visuals
 local function clearVisual() visuals:ClearAllChildren() end
 local function draw(points,survival)
  clearVisual();if not B.ShowPath or B.LowPerformance then return end
@@ -544,7 +544,7 @@ local function findMap(root)
  return chosen,holder
 end
 local function resetRound(reason)
- B.Serial+=1;halt();B.Full=false;B.FullCount=nil;B.Count=nil;B.KnownMurderer=nil;B.Danger=nil;B.LastDangerCheck=0;B.LastEquipTry=0;B.FlightExpectedY=nil;B.FlightRecoveryUntil=nil;B.LastFlightClearance=nil;B.FlightNoRouteReason=nil;B.PriorityCoin=nil;B.LastSwitch=0;B.BadCoins={};B.CoinFailures={};B.RoundOutside=false;B.BagCapacity=nil;B.LastObservedCount=nil;B.BadPoints={};B.Points={};B.Scanned=nil;B.ScanSerial+=1;B.Scanning=false;clearVisual();B.Stats.Resets+=1
+ B.Serial+=1;halt();if B.ClearStartupSafety then B.ClearStartupSafety() end;B.Full=false;B.FullCount=nil;B.Count=nil;B.KnownMurderer=nil;B.Danger=nil;B.LastDangerCheck=0;B.LastEquipTry=0;B.FlightExpectedY=nil;B.FlightRecoveryUntil=nil;B.LastFlightClearance=nil;B.FlightNoRouteReason=nil;B.PriorityCoin=nil;B.LastSwitch=0;B.BadCoins={};B.CoinFailures={};B.RoundOutside=false;B.BagCapacity=nil;B.LastObservedCount=nil;B.BadPoints={};B.Points={};B.Scanned=nil;B.ScanSerial+=1;B.Scanning=false;clearVisual();B.Stats.Resets+=1
  if B.ResetCountdown then B.ResetCountdown() end
  B.Mode=B.Enabled and "COLLECT" or "IDLE";B.Status="New round";log("ROUND_RESET",reason)
 end
@@ -1406,6 +1406,88 @@ do
   h.Health=0
  end
 end
+-- Optional start-of-round safety: ordinary walking to a nearby supported space.
+-- It never changes collision, health, altitude or role, and is bounded to startup.
+do
+ local state=nil;local nextScan=0
+ local function clear()
+  state=nil;nextScan=0;B.StartupMoving=false
+ end
+ B.ClearStartupSafety=clear
+ function B.TryStartupSafety()
+  if not B.Enabled or not B.StartupSafety or B.Round or B.RoundOutside or B.VoteBusy or B.Yeet or B.Preview or B.LoopTarget or B.ManualNoclip or B.Full then clear();return false end
+  local role=roleOf(P)
+  if not inRound(P) or (role~="innocent" and role~="sheriff" and role~="hero") then clear();return false end
+  local h,r,ch=character()
+  if not h or h.SeatPart or r.Anchored then clear();return false end
+  local now=os.clock()
+  if state and (state.Serial~=B.Serial or state.Character~=ch or not state.Map:IsDescendantOf(WS) or state.Holder==B.EndedHolder) then clear() end
+  if not state then
+   if now<nextScan then return false end
+   nextScan=now+.3
+   local map,holder=findMap(r)
+   if not map or not holder then return false end
+   state={Map=map,Holder=holder,Character=ch,Serial=B.Serial,Started=now}
+   local params=RaycastParams.new()
+   params.FilterType=Enum.RaycastFilterType.Include;params.FilterDescendantsInstances={map};params.RespectCanCollide=true;params.IgnoreWater=true
+   local function floor(point)
+    local hit=WS:Raycast(point+Vector3.new(0,.3,0),Vector3.new(0,-7,0),params)
+    return hit and hit.Normal.Y>.6 and hit.Position.Y or nil
+   end
+   local origin=r.Position
+   local baseFloor=floor(origin)
+   if not baseFloor or origin.Y-baseFloor<1 or origin.Y-baseFloor>5 then return false end
+   local nearby={}
+   for _,other in ipairs(Players:GetPlayers()) do
+    if other~=P and inRound(other) then
+     local c=other.Character;local hr=c and c:FindFirstChild("HumanoidRootPart");local hum=c and c:FindFirstChildOfClass("Humanoid")
+     if hr and hum and hum.Health>0 and math.abs(hr.Position.Y-origin.Y)<6 and dist(hr.Position,origin)<25 then table.insert(nearby,hr.Position) end
+    end
+   end
+   if #nearby==0 then return false end
+   local function separation(point)
+    local d=math.huge
+    for _,p in ipairs(nearby) do d=math.min(d,(point-p).Magnitude) end
+    return d
+   end
+   local currentDistance=separation(origin)
+   if currentDistance>=18 then return false end
+   local bestScore=-math.huge;local choice
+   for _,radius in ipairs({6,10,14}) do
+    for i=0,7 do
+     local angle=i*math.pi/4
+     local offset=Vector3.new(math.cos(angle)*radius,0,math.sin(angle)*radius)
+     local point=origin+offset
+     local good=not B.ProtectedPoint(point) and lineClear(origin,point,holder)
+     if good then
+      for step=2,radius,2 do
+       local y=floor(origin+offset.Unit*step)
+       if not y or math.abs(y-baseFloor)>1.2 then good=false;break end
+      end
+     end
+     if good then
+      local distance=separation(point)
+      if distance>=currentDistance+3 then
+       local cover=0
+       for _,p in ipairs(nearby) do
+        local ray=point-p;local hit=WS:Raycast(p,ray,params)
+        if hit and hit.Distance<ray.Magnitude-1 then cover+=1 end
+       end
+       local score=distance-radius*.15+math.min(cover,3)*3
+       if score>bestScore then choice=point;bestScore=score end
+      end
+     end
+    end
+   end
+   if choice then state.Goal=choice;log("STARTUP_SAFE","Walking to a supported location away from nearby players") end
+  end
+  if not state.Goal or now-state.Started>2.5 or not insideMap(state.Map,r) then B.StartupMoving=false;return false end
+  local delta=flat(state.Goal-r.Position)
+  if delta.Magnitude<1.25 or B.ProtectedPoint(state.Goal,r.Position) or not lineClear(r.Position,state.Goal,state.Holder) then state.Goal=nil;B.StartupMoving=false;return false end
+  B.StartupMoving=true;B.Moving=true;B.Desired=delta.Unit;B.Status="Startup safety: moving away"
+  return true
+ end
+end
 -- Independent round / bag monitor
  task.spawn(function()
  local lastHolder=nil;local lastBag=0;local lastMap=0;local lowSamples=0
@@ -1491,12 +1573,14 @@ end)
   if B.VoteBusy or (B.ResetCharacter and P.Character==B.ResetCharacter and os.clock()-(B.ResetAttemptAt or 0)<3) then task.wait(.2)
   elseif B.LoopTarget or B.Preview or B.Yeet or os.clock()<(B.ManualTeleportUntil or 0) then task.wait(.1)
   elseif not B.Enabled then task.wait(.4)
-  elseif not roundUIActive() then halt();B.Status="Waiting for next round";task.wait(.3)
+  elseif not roundUIActive() then
+   if B.TryStartupSafety() then task.wait(.08) else halt();B.Status="Waiting for next round";task.wait(.2) end
   else
    local _,root=character()
    if not root then B.Status="Waiting for character";task.wait(.6)
    elseif B.RoundOutside then halt();B.Status="Waiting for map position";task.wait(.3)
-   elseif not B.Round or not B.Coins then B.Status="Waiting for next round";task.wait(.3)
+   elseif not B.Round or not B.Coins then
+    if B.TryStartupSafety() then task.wait(.08) else halt();B.Status="Waiting for next round";task.wait(.15) end
    else
     local s=B.Serial
     if B.Mode=="SURVIVAL" then
@@ -2044,7 +2128,7 @@ end))
 -- One-shot camera alignment uses normal Tool activation only.
 -- No persistent camera lock, remote interception or through-wall firing.
 do
- local shotBind="DriftVisibleShotV264"
+ local shotBind="DriftVisibleShotV265"
  local function status(message)
   B.AimStatus=message
   log("VISIBLE_SHOT",message)
@@ -2152,7 +2236,7 @@ local function buildGUI()
    AutoButtonColor=false,BackgroundColor3=color or theme.surface,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h)})
   round(b,8);return b
  end
- local gui=new("ScreenGui",nil,{Name="DriftV264",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ local gui=new("ScreenGui",nil,{Name="DriftV265",ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=1000000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
  -- Prefer the executor's overlay layer; ordinary PlayerGui remains a fallback.
  local parent
  if type(gethui)=="function" then
@@ -2178,7 +2262,7 @@ local function buildGUI()
  emblem.TextXAlignment=Enum.TextXAlignment.Center
  local logo=label(sidebar,"DRIFT",12,54,136,31,24,theme.white,Enum.Font.GothamBlack)
  logo.TextXAlignment=Enum.TextXAlignment.Center
- label(sidebar,"v2.6.4",20,405,125,22,12,theme.muted)
+ label(sidebar,"v2.6.5",20,405,125,22,12,theme.muted)
  local main=new("Frame",panel,{Position=UDim2.fromOffset(160,0),Size=UDim2.fromOffset(520,440),BackgroundTransparency=1})
  local title=label(main,"Farm",20,14,160,42,27,theme.white,Enum.Font.GothamBold)
  title.Active=true;logo.Active=true;emblem.Active=true
@@ -2279,8 +2363,9 @@ local function buildGUI()
   setting(farm,454,"Reset Before Round Ends (5s)","AutoResetEnd",B.ResetCountdown)
   local timerText=label(farm,"Timer not detected",4,502,470,23,12,theme.muted)
   B.RefreshResetLabel=function() timerText.Text=B.AutoResetEnd and B.ResetTimerStatus or "Round-end reset off" end
-  local whitelistTitle=label(farm,"Whitelist — select players to avoid",4,530,470,24,14,theme.white)
-  local list=new("Frame",farm,{Position=UDim2.fromOffset(0,560),Size=UDim2.fromOffset(474,40),BackgroundTransparency=1})
+  setting(farm,530,"Round Start Safety","StartupSafety",function(value) if not value and B.StartupMoving then B.ClearStartupSafety();halt() end end)
+  local whitelistTitle=label(farm,"Whitelist — select players to avoid",4,580,470,24,14,theme.white)
+  local list=new("Frame",farm,{Position=UDim2.fromOffset(0,610),Size=UDim2.fromOffset(474,40),BackgroundTransparency=1})
   local function render()
    list:ClearAllChildren()
    local items,seen={},{}
@@ -2308,7 +2393,7 @@ local function buildGUI()
    end
    if #items==0 then label(list,"No players available",4,0,460,30,12,theme.muted) end
    list.Size=UDim2.fromOffset(474,math.max(40,#items*39))
-   farm.CanvasSize=UDim2.fromOffset(0,568+list.Size.Y.Offset)
+   farm.CanvasSize=UDim2.fromOffset(0,618+list.Size.Y.Offset)
   end
   connect(Players.PlayerAdded,function() task.defer(render) end)
   connect(Players.PlayerRemoving,function() task.defer(function() if B.Alive then render() end end) end)
@@ -2840,7 +2925,7 @@ local function buildGUI()
   end
   local header=hudText(hud,"Header","≈ DRIFT",.055,.025,.59,.13,Enum.TextXAlignment.Left,theme.accent,20)
   header.Font=Enum.Font.GothamBold;header.Active=true
-  hudText(hud,"Version","v2.6.4",.65,.025,.29,.13,Enum.TextXAlignment.Right,theme.muted,12)
+  hudText(hud,"Version","v2.6.5",.65,.025,.29,.13,Enum.TextXAlignment.Right,theme.muted,12)
   new("Frame",hud,{Position=UDim2.fromScale(.05,.17),Size=UDim2.new(.90,0,0,1),BackgroundColor3=theme.line,BorderSizePixel=0,ZIndex=31})
   local values={}
   for i,name in ipairs({"Noclip","Auto Farm","Aim Assist","Anti-Fling","Players"}) do
@@ -2909,7 +2994,7 @@ local function buildGUI()
    if not lastScreen or lastScreen.X~=w or lastScreen.Y~=h then geometry() end
    local noclip=B.ManualNoclip or B.Flight~=nil
    setValue("Noclip",B.Flight and "AUTO" or ((noclip and "ON" or "OFF").." ["..B.NoclipKey.."]"),noclip and theme.accent or theme.muted)
-   local farm=B.Enabled and (B.Full and "Bag full" or (not B.Round and "Waiting" or (B.MovementMode=="FLY" and "Flying" or "Walking"))) or "Paused"
+   local farm=B.Enabled and (B.Full and "Bag full" or (B.StartupMoving and "Startup safety" or not B.Round and "Waiting" or (B.MovementMode=="FLY" and "Flying" or "Walking"))) or "Paused"
    setValue("Auto Farm",farm,B.Enabled and (B.Full and theme.amber or theme.accent) or theme.muted)
    setValue("Aim Assist",B.AimEnabled and ("ON ["..B.AimKey.."]") or "OFF",B.AimEnabled and theme.accent or theme.muted)
    local recent=B.AntiFling and os.clock()-B.LastFlingLog<2.5
@@ -3051,7 +3136,7 @@ function B:Destroy()
  self.Serial+=1;self.ScanSerial+=1;setManualNoclip(false);halt();restoreCharacterCollisions();restorePlayerOverrides()
  pcall(function() RS:UnbindFromRenderStep(bindName) end)
  for _,c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
- log("SHUTDOWN","V2.6.4 stopped");save();saveSettings()
+ log("SHUTDOWN","V2.6.5 stopped");save();saveSettings()
  clearRoleESP();clearGunESP()
  if self.Visuals then self.Visuals:Destroy() end
  if self.HudGui then self.HudGui:Destroy() end
@@ -3059,6 +3144,6 @@ function B:Destroy()
  if G.DriftFarm==self then G.DriftFarm=nil end
  if G.FisherCandyFarm==self then G.FisherCandyFarm=nil end
 end
-log("BOT_START","V2.6.4 ready; starts OFF; steering priority Character+1")
-print("[Drift V2.6.4] Ready; enable AUTO COLLECT in the GUI")
-print("[Drift V2.6.4] Log:",fname)
+log("BOT_START","V2.6.5 ready; starts OFF; steering priority Character+1")
+print("[Drift V2.6.5] Ready; enable AUTO COLLECT in the GUI")
+print("[Drift V2.6.5] Log:",fname)
